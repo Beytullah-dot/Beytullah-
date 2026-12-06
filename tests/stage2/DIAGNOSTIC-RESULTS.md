@@ -13,3 +13,15 @@ Deney varyantları kaynak üzerinde yalnız bellekte çalıştırıldı. reverse
 Her vakada temel DP 80.001 geçişte tam plan bulamıyor. İlk vakada desen üretimindeki 48 sınırına hiç ulaşılmıyor; 51 desen 20 farklı stok+adet vektörüne indiriliyor. Diğerlerinde frontier ve join sınırları etkili ama mevcut desen kümesi bile oracle değerini kapsıyor. Çocuk sırası/topoloji değişikliği bazı katı örneklerde restricted optimumu kötüleştirdi; tek topoloji tutmanın genel etkisi ayrı araştırılmalı. Körlemesine sınır yükseltme veya ilk dört topolojiyi tutma çözüm olarak kabul edilmedi.
 
 Öneri (onay bekliyor): 1) fiziksel stokta doğrulanmış eşdeğer desenleri stok kimliği+adet vektöründe sıkıştır, en büyük kullanılabilir artık tanığını koru; 2) stok örneği sıralı miktar DP'si veya eşdeğer grup-bazlı bounded knapsack ile stok kullanım permütasyonlarını ortadan kaldır; 3) mevcut geçerli incumbent her zaman korunmalı, kaynak sınırı gerekçesi dış yanıta taşınmalı; 4) kullanıcıya ait üç tam seed/girdiyle ayrı ablation, sonra geniş oracle/kapalı eşleşme/12 UI regresyonu. Yeni motor kodu bu teşhis için değiştirilmedi.
+
+## Taslak stok örtüsü uygulaması — 7 Aralık
+
+Yeni yöntem geçerli fiziksel desenleri stok satırı ve parça adet vektörüne göre sıkıştırır, eşdeğerlerde en büyük kullanılabilir tek artığı tutar. Aynı stok pozisyonunda aynı kalan taleple devam eden arama yolları birleştirilir; stok miktarı, zaman ve geçiş bütçesi korunur. Bu, üretilmiş desenlerin değerlendirilmesini iyileştirir; fiziksel desen uzayının eksiksizliği veya global optimumluk iddiası değildir.
+
+| Tanılama | Eski örtü | Yeni örtü (80 bin geçiş) | Oracle |
+|---|---:|---:|---:|
+| 980002 katı alan | Tam plan yok | 5418 | 5418 |
+| 980012 dar artık maliyet | Tam plan yok | 313 | 313 |
+| 980013 katı maliyet | Tam plan yok | 462 | 135 |
+
+Son vaka tek başına yeni örtünün mevcut daha iyi planın yerine geçirilmemesi gerektiğini gösterir. Worker gerçek fiziksel incumbent'ı iki doğrulayıcıdan geçirir ve daha pahalı adayı reddeder; bu durum otomatik regresyonla sınanır. Yerel 90 hedef/vaka karşılaştırmasında test hatası yok; korunmuş eski başlangıç planına göre 5 iyileşme. Kullanıcının özgün üç vakası ve ticari holdout ayrı konulardır.

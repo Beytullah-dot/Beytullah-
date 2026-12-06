@@ -116,6 +116,8 @@ jobs:
           node tests/stage1/closure/default-off.cjs
           node tests/stage1/closure/bounds-relaxed.cjs
           node tests/stage1/closure/missed-diagnosis.cjs
+      - name: Verify Stage 2 stock-cover and offcut tie
+        run: node tests/stage2/stock-cover.cjs
       - name: Verify optimizer and proof claims
         run: node tests/optimization-regression.cjs --json optimization-report.json
       - name: Publish test report

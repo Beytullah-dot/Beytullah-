@@ -80,20 +80,34 @@ function solve(data,opts={}){
  const objective=opts.objective||'area';
  const price=s=>P.stockPrice(s,{priceMode:opts.priceMode||'panel',m3:data.m3});
  const value=s=>objective==='count'?1:objective==='cost'?price(s):s.l*s.w;
- const patterns=[];
- for(const s of stocks)for(const front of byCounts.values())for(const n of front){
-  if(Date.now()>=deadline+200){limit('patternTime');break}
+ const minEdge=Number(data.minEdge??50),minArea=Number(data.minArea??10000);
+ const reusable=bin=>bin.free.reduce((best,r)=>r.w>=minEdge&&r.h>=minEdge&&r.w*r.h>=minArea?Math.max(best,r.w*r.h):best,0);
+ const patterns=[],unique=new Map();
+ patternSearch:for(const s of stocks)for(const front of byCounts.values())for(const n of front){
+  if(Date.now()>=deadline+200){limit('patternTime');break patternSearch}
   if(!fits(n,s)||value(s)===null)continue;
-  try{materialize(n,s,types.map(g=>g.slice()));patterns.push({s,n,v:value(s)})}catch{}
+  try {
+   const bin=materialize(n,s,types.map(g=>g.slice())),p={s,n,v:value(s),scrap:reusable(bin)};
+   if(opts.coverStrategy==='legacy')patterns.push(p);
+   else {
+    // Stock row identity preserves both quantity and recorded unit cost.
+    const key=JSON.stringify([s.id,n.q]),previous=unique.get(key);
+    if(!previous||p.scrap>previous.scrap+EPS)unique.set(key,p);
+   }
+  }catch{}
  }
+ let best=null;
+ const coverBudget=opts.maxCoverTransitions??80000;
+ if(!Number.isSafeInteger(coverBudget)||coverBudget<1)throw Error('Invalid maxCoverTransitions');
+ if(opts.coverStrategy==='legacy'){
  // Sparse quantity/stock-use frontier; partial covers survive until another
  // pattern completes them. Stock usage is part of the state, never discarded.
  const sid=new Map(stocks.map((s,i)=>[s.id,i]));
- let best=null,coverStates=0;
+ let coverStates=0;
  const layers=Array.from({length:N+1},()=>new Map());
  layers[0].set('root',{q:demand.map(()=>0),use:stocks.map(()=>0),v:0,chosen:[]});
  outer:for(let n=0;n<N;n++)for(const c of layers[n].values())for(const p of patterns){
-  if(++coverStates>80000){limit('coverStates');break outer}
+  if(++coverStates>coverBudget){limit('coverStates');break outer}
   if(Date.now()>=deadline+500){limit('coverTime');break outer}
   const si=sid.get(p.s.id);if(c.use[si]>=p.s.qty)continue;
   const q=c.q.map((v,i)=>v+p.n.q[i]);if(q.some((v,i)=>v>demand[i]))continue;
@@ -102,6 +116,50 @@ function solve(data,opts={}){
   const next={q,use,v,chosen},key=q.join(',')+'|'+use.join(',');
   if(m===N){if(!best||v<best.v-EPS||Math.abs(v-best.v)<EPS&&chosen.length<best.chosen.length)best=next;continue}
   const prev=layers[m].get(key);if(!prev||v<prev.v)layers[m].set(key,next);
+ }
+
+ }else{
+  // At each identical stock position, equal covered counts expose the same
+  // future choices. Lower cost dominates; at equal cost a larger reusable
+  // rectangle remains at least as good after taking max with future scraps.
+  const compare=(a,b)=>!b||a.v<b.v-EPS||Math.abs(a.v-b.v)<=EPS&&
+   (a.scrap>b.scrap+EPS||Math.abs(a.scrap-b.scrap)<=EPS&&a.count<b.count);
+  const zero=demand.map(()=>0),byStock=new Map(stocks.map(s=>[s.id,[]]));
+  for(const p of unique.values())byStock.get(p.s.id).push(p);
+  let frontier=new Map([[zero.join(','),{q:zero,v:0,scrap:0,count:0,link:null}]]);
+  let transitions=0;
+  cover:for(const s of stocks){
+   const candidates=byStock.get(s.id);
+   if(!candidates.length)continue;
+   // Bigger patterns first helps a finite budget find witnesses; not a proof.
+   candidates.sort((a,b)=>b.n.n-a.n.n||b.scrap-a.scrap);
+   for(let copy=0;copy<Math.min(N,Math.floor(s.qty));copy++){
+    const next=new Map(frontier); // skipping this stock is always allowed
+    let changed=false;
+    for(const c of frontier.values())for(const p of candidates){
+     if(++transitions>coverBudget){limit('coverStates');break cover}
+     if((transitions&127)===0&&Date.now()>=deadline+500){limit('coverTime');break cover}
+     const q=c.q.map((v,i)=>v+p.n.q[i]);
+     if(q.some((v,i)=>v>demand[i]))continue;
+     const v=c.v+p.v;
+     if(best&&v>best.v+EPS)continue;
+     const row={q,v,scrap:Math.max(c.scrap,p.scrap),count:c.count+1,link:{p,prev:c.link}};
+     if(q.every((v,i)=>v===demand[i])){
+      if(compare(row,best))best=row;
+     }else{
+      const key=q.join(',');
+      if(compare(row,next.get(key))){next.set(key,row);changed=true}
+     }
+    }
+    if(!changed)break;
+    frontier=next;
+   }
+  }
+  if(best){
+   best.chosen=[];
+   for(let step=best.link;step;step=step.prev)best.chosen.push(step.p);
+   best.chosen.reverse();
+  }
  }
  if(!best)return result(null);
  const available=types.map(g=>g.slice()),bins=best.chosen.map(p=>materialize(p.n,p.s,available));
