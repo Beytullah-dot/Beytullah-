@@ -1,6 +1,6 @@
 'use strict';
 // Actual browser run button, legacy chain and advanced Worker; isolated synthetic stock.
-// Count is injected as an experimental goal, not exposed as a public UI button.
+// Verify the three actual goals against both geometry settings.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {webkit,devices}=require('playwright');
 const url=process.env.BEYTHAUS_TEST_URL||'http://127.0.0.1:8765/index.html';
@@ -43,15 +43,13 @@ async function run(browser,enabled,narrow,objective,forceLimit=false){
    const app=window.BeythausCut,d=app.defaultData(),base={t:18,category:'panel',material:'STAGE2-SYNTHETIC'};
    Object.assign(d,{unit:'mm',mode:'guillotine',materialMode:'single',singleCategory:'panel',
     singleMaterial:base.material,useRemnantStock:false,kerf:2,trim:0,allowNarrowScrapCuts:narrow,
-    offcutMinEdgeMm:1,offcutMinAreaCm2:0,objective:objective==='area'?'area':'cost'});
+    offcutMinEdgeMm:1,offcutMinAreaCm2:0,objective});
    d.parts=[{...base,id:'a',label:'A',l:10,w:20,qty:3,rotate:false,grain:'length'},
     {...base,id:'b',label:'B',l:5,w:10,qty:2,rotate:true,grain:''}];
    d.stocks=[{...base,id:'x',l:35,w:20,qty:4,price:90,priceUnit:'panel'},
     {...base,id:'y',l:12,w:20,qty:4,price:35,priceUnit:'panel'}];
    app.setState(d);
    const state=app.getState();state.enableMultiplicitySolver=enabled;
-   // The public count selector is deliberately not part of this release.
-   if(objective==='count')state.objective='count';
   },{enabled,narrow,objective});
   await page.locator('#mobileRunBtn').click();
   await page.waitForFunction(enabled=>{

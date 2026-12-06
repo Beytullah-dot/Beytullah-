@@ -8,6 +8,7 @@ on:
       - 'docs/engine/**'
       - 'docs/optimization-worker.js'
       - 'docs/constructive-worker.js'
+      - 'docs/initial-plan-worker.js'
       - 'docs/advanced-search-worker.js'
       - 'docs/guillotine-exact.js'
       - 'docs/economic-exact.js'
@@ -20,6 +21,7 @@ on:
       - 'docs/engine/**'
       - 'docs/optimization-worker.js'
       - 'docs/constructive-worker.js'
+      - 'docs/initial-plan-worker.js'
       - 'docs/advanced-search-worker.js'
       - 'docs/guillotine-exact.js'
       - 'docs/economic-exact.js'
@@ -120,6 +122,7 @@ jobs:
         run: |
           node tests/stage2/stock-cover.cjs
           node tests/stage2/small-recovery.cjs
+          node tests/stage2/first-plan-worker.cjs
       - name: Verify optimizer and proof claims
         run: node tests/optimization-regression.cjs --json optimization-report.json
       - name: Publish test report

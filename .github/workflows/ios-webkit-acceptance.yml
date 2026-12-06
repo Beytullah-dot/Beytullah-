@@ -46,6 +46,7 @@ jobs:
           node tests/ios-webkit-acceptance.cjs
           node tests/stage1/closure/browser-pdf.cjs
           node tests/stage2/browser-matrix.cjs
+          node tests/stage2/first-plan-browser.cjs
 
       - name: Stage 1 screen and production PDF evidence
         if: always()
