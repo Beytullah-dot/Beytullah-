@@ -38,3 +38,15 @@ assert.deepEqual(P.outcome({bins:[{}],unplaced:[],cost:40},'cost',{lowerBound:40
 assert.deepEqual(P.outcome({bins:[{}],unplaced:[],cost:40},'cost',{lowerBound:40,proven:true}),{status:'proven'});
 assert.deepEqual(P.outcome({bins:[{}],unplaced:[],cost:null},'cost',null),{status:'unknown-price'});
 assert.deepEqual(P.outcome({bins:[{}],unplaced:[{}],cost:40},'cost',null),{status:'incomplete'});
+// The shipped first-plan path uses the bounded multiplicity solver only
+// for its narrow supported class, not as a general exact method.
+const repeated={...data,parts:Array.from({length:12},(_,i)=>L.mkPart(i,22,22)),
+ stocks:[L.mkStock(0,100,100,2,100)],kerf:3};
+const repeatedWorker=L.loadWorker('initial-plan-worker.js');
+let multiplicityCalls=0;
+const real=repeatedWorker.BeythausMultiplicitySearch.solve;
+repeatedWorker.BeythausMultiplicitySearch.solve=(...args)=>{multiplicityCalls++;return real(...args)};
+repeatedWorker.onmessage({data:{type:'first-plan',requestId:18,objective:'count',data:repeated,
+ settings:{mode:'guillotine',materialMode:'single',priceMode:'panel',offcutMinEdgeMm:1,offcutMinAreaCm2:0.01}}});
+assert.equal(multiplicityCalls,1);
+assert(repeatedWorker.messages.some(m=>m.type==='first-candidate'&&L.verifyPlan(repeated,m.plan).complete));

@@ -54,5 +54,27 @@ const url=process.env.BEYTHAUS_TEST_URL||'http://127.0.0.1:8765/index.html';
   assert.deepEqual(errors,[]);
   assert.deepEqual(seen,{count:1,objective:'count',valid:true,requests:['cost','count'],stale:false,stocks:[1,2]});
   console.log('Initial Worker browser: first result cancelled, stale reply ignored, levha plan verified, stock unchanged.');
+  const large=await page.evaluate(async()=>{
+   const app=window.BeythausCut,d=app.defaultData(),c={category:'panel',material:'SCALE-25',t:18};
+   Object.assign(d,{unit:'mm',mode:'guillotine',materialMode:'single',objective:'count',
+    singleCategory:'panel',singleMaterial:c.material,kerf:3,trim:0,useRemnantStock:false});
+   d.parts=[{...c,id:'rep',label:'R',l:22,w:22,qty:400,rotate:false,grain:''}];
+   d.stocks=[{...c,id:'stock25',l:100,w:100,qty:30,price:100,priceUnit:'panel'}];
+   app.setState(d);const start=performance.now();let ticks=0;
+   const pulse=setInterval(()=>ticks++,15);
+   try{
+    app.run();
+    while(!app.getLastAudit()?.ok && performance.now()-start<12000)
+     await new Promise(r=>setTimeout(r,20));
+    const p=app.getPlanSnapshot(),input=app.normalize();
+    return {complete:!!p&&window.BeythausPhysicalVerifier.verifyPlan(input,p).complete,
+     sheets:p?.bins.length,placed:p?.placedCount,ms:Math.round(performance.now()-start),
+     ticks,stockQty:app.getState().stocks[0].qty};
+   }finally{clearInterval(pulse)}
+  });
+  assert.equal(large.complete,true);
+  assert.equal(large.sheets,25);assert.equal(large.placed,400);
+  assert.equal(large.stockQty,30);assert(large.ticks>0,'main event loop made progress');
+  console.log('400-part, 25-sheet browser proof fixture: '+JSON.stringify(large));
  } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

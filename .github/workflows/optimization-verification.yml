@@ -123,6 +123,7 @@ jobs:
           node tests/stage2/stock-cover.cjs
           node tests/stage2/small-recovery.cjs
           node tests/stage2/first-plan-worker.cjs
+          node tests/stage2/dual-feasible-cover.cjs
       - name: Verify optimizer and proof claims
         run: node tests/optimization-regression.cjs --json optimization-report.json
       - name: Publish test report

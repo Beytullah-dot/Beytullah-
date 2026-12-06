@@ -3,7 +3,7 @@
 importScripts('./engine/material-policy.js','./engine/optimality-certificate.js',
  './engine/physical-verifier.js','./engine/production-audit.js','./engine/mixed-strip-patterns.js',
  './engine/guillotine-block-repair.js','./engine/cutting-engine.js','./engine/material-allocator.js',
- './engine/candidate-pool.js');
+ './engine/candidate-pool.js','./engine/multiplicity-search.js');
 self.onmessage=event=>{
  const job=event.data||{},data=job.data;
  if(job.type!=='first-plan')return;
@@ -80,6 +80,15 @@ self.onmessage=event=>{
    if(Date.now()-started>=2200)break;
    const target=sequence[i];
    offer(engine.optimize(data,i===0,false,objectives[target]),target);
+  }
+  if(cfg.mode==='guillotine'&&groups.size===1&&data.parts.length>=9&&
+     data.parts.length<=90&&Date.now()-started<1700){
+   const types=new Set(data.parts.map(p=>JSON.stringify([p.l,p.w,p.material,p.t,p.category,p.grain,!!p.rotate])));
+   if(types.size<=3){
+    const advanced=self.BeythausMultiplicitySearch.solve(data,{objective:selected,
+     priceMode:cfg.priceMode,maxMs:350,maxStates:9000,maxCoverTransitions:40000,maxJoins:100000});
+    if(advanced.plan)offer(advanced.plan,'stock-multiplicity');
+   }
   }
   if(mixed&&data.parts.length>=24){
    // Perturb only iteration order; retain every original part and stock
