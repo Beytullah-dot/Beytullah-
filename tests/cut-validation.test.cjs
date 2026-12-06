@@ -49,6 +49,7 @@ const sandbox = {
 };
 vm.runInNewContext(policySource,{window},{filename:'material-policy.js'});
 vm.runInNewContext(allocationSource,{window},{filename:'material-allocator.js'});
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../docs/engine/candidate-pool.js'),'utf8'),{window},{filename:'candidate-pool.js'});
 vm.runInNewContext(auditSource,{window},{
  filename:'docs/engine/production-audit.js',timeout:10000
 });

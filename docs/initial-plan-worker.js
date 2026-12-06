@@ -31,15 +31,70 @@ self.onmessage=event=>{
    post('first-finished',{allocation});return;
   }
   const pool=self.BeythausCandidatePool.create({evaluate});
+  // Material groups use disjoint authorized stock rows. Keep a verified
+  // per-group incumbent so the best layout for one group need not be
+  // discarded just because another group lost on the same strategy.
+  const canon=s=>String(s).trim().toLocaleLowerCase('tr-TR');
+  const groups=new Map();
+  for(const p of data.parts){
+   const key=canon(p.material);
+   if(!groups.has(key))groups.set(key,{...data,parts:[],stocks:[]});
+   groups.get(key).parts.push(p);
+  }
+  for(const s of data.stocks)groups.get(canon(s.material))?.stocks.push(s);
+  const mixed=cfg.mode==='guillotine'&&groups.size>1;
+  const perGroup=new Map([...groups].map(([key])=>[key,self.BeythausCandidatePool.create({evaluate})]));
+  function aggregate(bins,unplaced=[]){
+   const costs=bins.map(b=>engine.binCost(b.stock,{priceMode:cfg.priceMode,m3:data.m3}));
+   const unknownCostBins=costs.filter(x=>x===null).length;
+   return {bins,unplaced,placedCount:bins.reduce((n,b)=>n+b.placed.length,0),
+    partArea:bins.reduce((n,b)=>n+b.placed.reduce((a,p)=>a+p.w*p.h,0),0),
+    stockArea:bins.reduce((n,b)=>n+b.stock.l*b.stock.w,0),
+    cost:unknownCostBins?null:costs.reduce((a,b)=>a+b,0),unknownCostBins};
+  }
+  function offer(plan,source){
+   if(!pool.offer(plan,data,source))return;
+   if(pool.get(selected)?.plan===plan)post('first-candidate',{plan,source});
+   if(!mixed)return;
+   const bucket=new Map();
+   for(const bin of plan.bins){
+    const key=canon(bin.stock.material);
+    if(!groups.has(key))return; // Never splice misclassified stock.
+    if(!bucket.has(key))bucket.set(key,[]);
+    bucket.get(key).push(bin);
+   }
+   for(const [key,input] of groups){
+    const gp=aggregate(bucket.get(key)||[]);
+    if(gp.placedCount!==input.parts.length)continue;
+    perGroup.get(key).offer(gp,input,source);
+   }
+   const winners=[...perGroup.values()].map(p=>p.get(selected));
+   if(winners.some(x=>!x?.complete))return;
+   const combined={...aggregate(winners.flatMap(x=>x.plan.bins)),search:plan.search};
+   if(pool.offer(combined,data,'mixed-objectives')&&pool.get(selected)?.plan===combined)
+    post('first-candidate',{plan:combined,source:'mixed-objectives'});
+  }
   const sequence=cfg.mode==='guillotine'?[selected,...Object.keys(objectives).filter(x=>x!==selected)]:[selected];
-  const first=engine.optimize(data,false,false,objectives[selected]);
-  if(pool.offer(first,data,selected))post('first-candidate',{plan:first,source:selected});
+  offer(engine.optimize(data,false,false,objectives[selected]),selected);
   for(let i=0;i<sequence.length;i++){
    if(Date.now()-started>=2200)break;
-   const target=sequence[i],plan=engine.optimize(data,i===0,false,objectives[target]);
-   if(pool.offer(plan,data,target)){
-    const best=pool.get(selected);
-    if(best?.plan===plan)post('first-candidate',{plan,source:target});
+   const target=sequence[i];
+   offer(engine.optimize(data,i===0,false,objectives[target]),target);
+  }
+  if(mixed&&data.parts.length>=24){
+   // Perturb only iteration order; retain every original part and stock
+   // identity. The chosen plan is still checked against the full input.
+   for(let trial=0;trial<4&&Date.now()-started<2050;trial++){
+    let seed=0x9e3779b9^(trial+1);
+    const shuffle=values=>{
+     const out=values.slice();
+     for(let i=out.length-1;i>0;i--){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const j=seed%(i+1);[out[i],out[j]]=[out[j],out[i]];
+     }return out;
+    };
+    const rerun={...data,parts:shuffle(data.parts),stocks:shuffle(data.stocks)};
+    offer(engine.optimize(rerun,false,false,objectives[selected]),'ordered-restart');
    }
   }
   if(!pool.get(selected))throw Error('Fiziksel denetimden geçen yerleşim bulunamadı.');
