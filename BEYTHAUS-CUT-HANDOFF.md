@@ -6,6 +6,8 @@
 >
 > **Depo:** https://github.com/Beytullah-dot/Beytullah- · **Canlı uygulama:** https://beytullah-dot.github.io/Beytullah-/ · **Yayın:** `master` → `docs/` · **Supabase:** `pdqgpupdqgrxejvjpdzs`.
 
+**Günlük motor deneyi (7 Aralık):** [20–25 levha stres paketi](./tests/stage2/scarcity/README.md). 6 geliştirme + 6 holdout ayrı donduruldu, ayrıca 9/10 yapraklı çok tekrarlı desen ve 6/7 yapraklı kontrol için 4 ayrı proje var. Önceki 40 ticari proje yalnız regresyon kapısıdır. Aday, yalnız yüksek tekrar ve yeterli grup büyüklüğünde fiziksel desen derinliğini 8'den 10'a çıkarır. Ondalıklı kerfte genişletilmiş alanlar ortak tamsayı ızgarasında hesaplanır; çelişkili alt sınır ekrana taşınmaz. [PR #65](https://github.com/Beytullah-dot/Beytullah-/pull/65) ve [ölçüm](./tests/stage2/scarcity/results-20261207.json): 20 levhalık ayrı iki projede 140→160 ve 162→190 yerleşen parça, iki amaçta da tam plan. Genel holdout 0/12→0/12; karma ve çok farklı ölçülü stres ailesi açık. 3,2 mm kerfte fiziksel tanığa aykırı 21 levha alt sınırı 20 olarak düzeldi. GitHub kabulü/yayını için PR ve aynı SHA kontrolleri otoritedir. Sonraki deney: karma ve az tekrar eden zor işlerde mevcut bütçede grup bazında aday üretimi ve sınırlı stok örtüsü; gerçek Supabase, Auth ve üretim kayıtları kapsam dışı.
+
 ## 1. Projenin amacı ve kabulün anlamı
 
 Beythaus Cut; panel ve masif ahşap için **iki boyutlu, fiziksel giyotin kesim** optimizasyonu, ortak stok/raf/QR envanteri, malzeme maliyet kaydı, kesim PDF'si ve tamamlanmış üretim arşivi sunan mevcut web/PWA uygulamasıdır. Aynı projeyi geliştir; **bağımsız demo/proje veya yeni yayın adresi oluşturma**.
