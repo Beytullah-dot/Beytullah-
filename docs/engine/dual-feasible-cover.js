@@ -87,15 +87,36 @@ function solve(data,{priceMode='panel',maxNodes=160000,maxMs=500}={}){
    const common=[...count].sort((a,b)=>b[1]-a[1]||b[0]-a[0]).slice(0,16).map(x=>x[0]);
    return [1,...new Set(spans.flatMap(d=>[2,3,4,5,6].map(i=>Math.floor(d/i)+1)).concat(common).filter(a=>a>1))];
   };
+  // A chain cannot use more physical copies of an orientation width than
+  // exist in the order. Counting both rotations independently can only
+  // relax that limit. A bitset finds the largest possible sum of raw spans;
+  // fallback to the full span is safe for large or interrupted domains.
+  function attainableSpan(span,i,axis){
+   if(span>120000||Date.now()>=deadline)return span;
+   const quantities=new Map();
+   for(const b of boxes)for(const v of new Set(b.byStock[i].map(o=>o[axis])))
+    quantities.set(v,(quantities.get(v)||0)+1);
+   let bits=1n;
+   const mask=(1n<<BigInt(span+1))-1n;
+   for(const [v,n] of quantities){
+    let remaining=Math.min(n,Math.floor(span/v));
+    for(let chunk=1;remaining>0;chunk*=2){
+     const take=Math.min(chunk,remaining);remaining-=take;
+     bits=(bits|(bits<<BigInt(v*take)))&mask;
+    }
+   }
+   return bits.toString(2).length-1;
+  }
   function axisScales(spans,axis){
    const widths=stocks.map((_,i)=>[...new Set(boxes.flatMap(b=>b.byStock[i].map(o=>o[axis])))]);
    const all=steps(spans,axis);
    const scaling=[...all.map(a=>({a,up:false})),
-    ...all.filter(a=>a>1).slice(0,22).map(a=>({a,up:true}))];
-   return scaling.map(({a,up})=>{
-    const weight=x=>up?Math.ceil(x/a):Math.floor(x/a);
+    ...all.filter(a=>a>1).slice(0,22).map(a=>({a,up:true})),
+    ...[...new Set(spans.flatMap(d=>[2,3,4,5,6].map(i=>Math.floor(d/i)+1)))].map(a=>({a,threshold:true}))];
+   return scaling.map(({a,up,threshold})=>{
+    const weight=x=>threshold?Number(x>=a):up?Math.ceil(x/a):Math.floor(x/a);
     const capacity=spans.map((span,i)=>{
-     if(a===1)return span;
+     if(a===1)return attainableSpan(span,i,axis);
      const lengths=new Map();
      for(const l of widths[i]){
       const units=weight(l);

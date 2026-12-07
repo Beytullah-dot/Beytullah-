@@ -50,3 +50,20 @@ repeatedWorker.onmessage({data:{type:'first-plan',requestId:18,objective:'count'
  settings:{mode:'guillotine',materialMode:'single',priceMode:'panel',offcutMinEdgeMm:1,offcutMinAreaCm2:0.01}}});
 assert.equal(multiplicityCalls,1);
 assert(repeatedWorker.messages.some(m=>m.type==='first-candidate'&&L.verifyPlan(repeated,m.plan).complete));
+
+// A smaller/cheaper authorized substitute must preserve all original demand;
+// a lower-priced row with no remaining units is never eligible.
+const localParts=[L.mkPart(0,40,60,{rotate:false}),L.mkPart(1,40,60,{rotate:false})];
+const pricey=L.mkStock(0,50,65,2,200), budget=L.mkStock(1,85,65,1,90);
+const empty=L.mkStock(2,100,70,0,1);
+const localData=L.mkData(localParts,[pricey,budget,empty],2,0);
+const {engine}=L.loadEngine();
+const separate=engine.optimize({...localData,stocks:[pricey]},false,false,'economic');
+assert.equal(separate.bins.length,2);
+for(const objective of ['count','cost']){
+ const repaired=engine.improveStockMix(separate,localData,objective,{deadline:Date.now()+1000});
+ assert(repaired&&L.verifyPlan(localData,repaired).complete);
+ assert.equal(repaired.bins.length,1);
+ assert.equal(repaired.bins[0].stock.id,budget.id);
+}
+assert.equal(engine.improveStockMix(separate,{...localData,stocks:[pricey,empty]},'count'),null);

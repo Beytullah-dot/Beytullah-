@@ -79,7 +79,25 @@ self.onmessage=event=>{
   for(let i=0;i<sequence.length;i++){
    if(Date.now()-started>=2200)break;
    const target=sequence[i];
-   offer(engine.optimize(data,i===0,false,objectives[target]),target);
+   offer(engine.optimize(data,i===0&&(!mixed||!pool.get(selected)?.complete),false,objectives[target]),target);
+  }
+  if(mixed&&data.parts.length>=24&&['count','cost'].includes(selected)){
+   const hardEnd=started+2400;
+   let changed=false,remaining=groups.size;
+   for(const [key,input] of groups){
+    const groupPool=perGroup.get(key);
+    const incumbent=groupPool.get(selected);
+    const now=Date.now(),budget=Math.min(160,Math.floor((hardEnd-now)/remaining--));
+    if(!incumbent?.complete||budget<30)continue;
+    const candidate=engine.improveStockMix(incumbent.plan,input,selected,{deadline:now+budget,maxTrials:64});
+    if(candidate&&groupPool.offer(candidate,input,'stock-mix')&&groupPool.get(selected)?.plan===candidate)
+     changed=true;
+   }
+   if(changed){
+    const bestGroups=[...perGroup.values()].map(p=>p.get(selected));
+    if(bestGroups.every(x=>x?.complete))
+     offer(aggregate(bestGroups.flatMap(x=>x.plan.bins)),'stock-mix');
+   }
   }
   if(cfg.mode==='guillotine'&&groups.size===1&&data.parts.length>=9&&
      data.parts.length<=90&&Date.now()-started<1700){
