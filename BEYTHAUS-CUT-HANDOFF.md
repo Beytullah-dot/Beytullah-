@@ -109,7 +109,7 @@ Beythaus Cut; panel ve masif ahşap için **iki boyutlu, fiziksel giyotin kesim*
 
 **Aşama 0 onayı Aşama 1 uygulamasına geçiş onayı değildir.** Üretim motoru kodu hâlâ `27d0513…` sürümüdür. `tests/commercial-stage0/results/campaign.json.gz` sentetik girdileri, fiziksel tanıkları ve seçilen planları içerir. B1 geliştirme dalında kısmen uygulandı; tamamlanmış/yayınlanmış sayılmaz. B2–B6 başlamadı. Aşama 0 koşucusunun boş bounds aktarımı bulundu; düzeltilmiş önce/sonra ölçümü Stage1 raporundadır.
 
-Motor aşamalarının ardından ürün v1 için izole sunucu fiziksel guard ve atomik stok yarışları, PDF/üretim/artık tutarlılığı, gerçek iPhone Safari ve iki gerçek kullanıcı kabulü sürer. Gerçek Supabase stok/Auth/üretim verileri bu çalışma kapsamı dışındadır. Canlı migration için önceki güvenlik sınırları geçerlidir.
+Ürün v1 bulut güvenliği: izole PostgreSQL 17.12 üzerinde iki ayrı kimlik ve eşzamanlı bağlantı aynı fiziksel stok için yarıştı. Bir RPC işlemi tamamladı; ikincisi satır kilidini bekledi ve güncel olmayan sürümle 40001 aldı. Tek stok hareketi, tek üretim kaydı ve tek fiziksel artık kaldı. Test: `tests/cloud-production-race.cjs`; tam sunucu fiziksel guard ve gerçek motor payload zinciri aynı izole veritabanında geçti. Canlı sunucu guard migration, gerçek iPhone Safari ve iki gerçek kullanıcıyla kontrollü saha kabulü hâlâ açık; izole iki bağlantı saha kabulü değildir. Gerçek Supabase stok/Auth/üretim verileri bu çalışma kapsamı dışındadır. Canlı migration için önceki güvenlik sınırları geçerlidir.
 
 Plan ve paket kabul ölçütleri `BEYTHAUS-CUT-RELEASE-ROADMAP.md` ve `BEYTHAUS-CUT-V1-CHECKPOINT-20261122.md` içindedir. Yeni kullanıcı kararları çelişen eski sıralamadan önceliklidir.
 
