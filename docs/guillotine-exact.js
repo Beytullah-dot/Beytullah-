@@ -100,6 +100,7 @@ const GuillotineExact=(()=>{
    H:grid[at+i*2+1]-2*trim})).filter(t=>t.s.qty>0&&t.W>0&&t.H>0);
   const n=pieces.length;
   if(!n||n>12||limit<1)return done('unknown');
+  const retainWitness=n<=8;
   const full=(1<<n)-1,area=new Array(full+1).fill(0);
   for(let m=1;m<=full;m++){
    const bit=m&-m,i=31-Math.clz32(bit);
@@ -112,7 +113,7 @@ const GuillotineExact=(()=>{
    }
    return true
   }
-  const cutMemo=types.map(()=>new Map()),coverMemo=new Map();
+  const cutMemo=types.map(()=>new Map()),cutsByState=types.map(()=>new Map()),coverMemo=new Map();
   function fits(mask,t){
    const type=types[t],memo=cutMemo[t];
    if(area[mask]>type.W*type.H)return false;
@@ -125,12 +126,13 @@ const GuillotineExact=(()=>{
     if(W<=0||H<=0||area[sub]>W*H){memo.set(key,false);return false}
     if((sub&(sub-1))===0){
      const i=31-Math.clz32(sub),p=pieces[i];
-     const yes=orientations(p.p).some(o=>{
+     const found=orientations(p.p).find(o=>{
       const w=o.rotated?p.w:p.l,h=o.rotated?p.l:p.w;
       return w<=W&&h<=H&&(cfg.allowNarrowScrapCuts===true||
        (w===W||W-w>=k)&&(h===H||H-h>=k))
      });
-     memo.set(key,yes);return yes
+     if(found&&retainWitness)cutsByState[t].set(key,{leaf:i,rotated:found.rotated});
+     memo.set(key,!!found);return !!found
     }
     for(let axis=0;axis<2;axis++){
      const side=axis===0?W:H;
@@ -143,7 +145,7 @@ const GuillotineExact=(()=>{
        if(!left)continue;
        const right=axis===0?cut(b,W-x-k,H):cut(b,W,H-x-k);
        if(right===null)return null;
-       if(right){memo.set(key,true);return true}
+       if(right){if(retainWitness)cutsByState[t].set(key,{axis,x,a,b});memo.set(key,true);return true}
       }
     }
     // Leading scrap strips are necessary for exhaustive physical search.
@@ -152,7 +154,7 @@ const GuillotineExact=(()=>{
      for(let kept=side-k-1;kept>0;kept--){
       const found=axis===0?cut(sub,kept,H):cut(sub,W,kept);
       if(found===null)return null;
-      if(found){memo.set(key,true);return true}
+      if(found){if(retainWitness)cutsByState[t].set(key,{axis,x:kept,a:sub,b:0});memo.set(key,true);return true}
      }
     }
     memo.set(key,false);return false
@@ -161,7 +163,7 @@ const GuillotineExact=(()=>{
   }
   function cover(mask,qty,left){
    if(!tick())return null;
-   if(!mask)return true;
+   if(!mask)return retainWitness?[]:true;
    if(!left)return false;
    const key=mask+':'+left+':'+qty.join(',');
    if(coverMemo.has(key))return coverMemo.get(key);
@@ -176,12 +178,50 @@ const GuillotineExact=(()=>{
      const rest=cover(mask^sub,qty,left-1);
      qty[t]++;
      if(rest===null)return null;
-     if(rest){coverMemo.set(key,true);return true}
+     if(rest){const result=retainWitness?[{t,sub},...rest]:true;coverMemo.set(key,result);return result}
     }
    coverMemo.set(key,false);return false
   }
   const answer=cover(full,types.map(t=>Math.min(t.s.qty,limit)),limit);
-  return done(interrupted||answer===null?'unknown':answer?'feasible':'infeasible')
+  if(interrupted||answer===null)return done('unknown');
+  if(!answer)return done('infeasible');
+  if(!retainWitness)return done('feasible');
+  // The search stores discrete split choices. Replay them with the same full
+  // cut geometry, converting to millimeters only at the output boundary.
+  const layout=answer.map(({t,sub})=>{
+   const {s:stock,W,H}=types[t],cuts=[],free=[],placed=[];
+   const mm=v=>v/scale;
+   const box=r=>({x:mm(r.x),y:mm(r.y),w:mm(r.w),h:mm(r.h)});
+   function saveWaste(r){if(r.w>0&&r.h>0)free.push(box(r))}
+   function split(r,axis,len,label){
+    const vertical=axis===0,delta=(vertical?r.w:r.h)-len;
+    if(delta===0)return [r,null];
+    const at=mm((vertical?r.x:r.y)+len+k/2),source=box(r);
+    cuts.push({number:cuts.length+1,source,axis:vertical?'vertical':'horizontal',at,
+     label,...(delta<k?{overhang:true}:{}),x1:vertical?at:source.x,y1:vertical?source.y:at,
+     x2:vertical?at:mm(r.x+r.w),y2:vertical?mm(r.y+r.h):at});
+    const remainder=Math.max(0,delta-k);
+    return vertical?[{...r,w:len},{...r,x:r.x+len+k,w:remainder}]:
+     [{...r,h:len},{...r,y:r.y+len+k,h:remainder}];
+   }
+   function apply(mask,r){
+    const node=cutsByState[t].get(mask+':'+r.w+':'+r.h);
+    if(node.leaf!==undefined){
+     const {p,l,w}=pieces[node.leaf],label=String(p.label||'Parça');
+     const [a,right]=split(r,0,node.rotated?w:l,label);
+     const [leaf,bottom]=split(a,1,node.rotated?l:w,label);
+     if(right)saveWaste(right);if(bottom)saveWaste(bottom);
+     placed.push({...p,...box(leaf),rotated:node.rotated});
+     return;
+    }
+    const [a,b]=split(r,node.axis,node.x,'Kesim grubu');
+    apply(node.a,a);
+    if(node.b)apply(node.b,b);else saveWaste(b);
+   }
+   apply(sub,{x:trim,y:trim,w:W,h:H});
+   return {stock,pieces:placed,cuts,free};
+  });
+  return {status:'feasible',nodes,layout}
  }
 
  // Finite exhaustive subset dynamic programming, using a sound Pareto skyline
@@ -313,8 +353,8 @@ const GuillotineExact=(()=>{
   if(answer==='unknown'){
    if(Date.now()>=deadline||nodes>=maxNodes)return end('unknown');
    const physical=physicalDecision(parts,stocks,boardLimit,cfg,deadline,maxNodes-nodes);
-   return {status:physical.status==='infeasible'?'infeasible':'unknown',
-    nodes:nodes+physical.nodes,elapsedMs:Date.now()-started,layout:null};
+   return {status:physical.status==='feasible'&&!physical.layout?'unknown':physical.status,nodes:nodes+physical.nodes,elapsedMs:Date.now()-started,
+    layout:physical.layout??null};
   }
   if(answer===false)return {status:'infeasible',nodes,elapsedMs:Date.now()-started,layout:null};
   return {status:'feasible',nodes,elapsedMs:Date.now()-started,layout:answer}

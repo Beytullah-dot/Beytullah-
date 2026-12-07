@@ -203,7 +203,7 @@ html,body{background:white!important;color:#26432d!important;print-color-adjust:
   <div id="cloudSettingsRoot"></div>
   <div class="card" id="settingsCard"><div class="card-head"><div><div class="card-title">Hesap ayarları</div><div class="card-sub">Kesim ve fiyat</div></div></div>
     <div class="settings-body">
-      <div class="settings-section" id="objectiveChoice"><span class="settings-label">Kesim optimizasyon hedefi · hesaplamadan önce seçin</span><div class="segment" id="objectiveSegment" role="group" aria-label="Birincil optimizasyon hedefi"><button type="button" data-objective="area">Minimum brüt fire</button><button type="button" data-objective="cost">Minimum kayıtlı stok maliyeti</button></div><p class="settings-note">Brüt fire = kullanılan stokların toplam alanı − parçaların net alanı. Kayıtlı maliyet, stokların kendi fiyatıdır; varsayımsal artık değeri hesaba katılmaz. Minimum stok sayısı ayrı raporlanır.</p></div>
+      <div class="settings-section" id="objectiveChoice"><span class="settings-label">Kesim optimizasyon hedefi · hesaplamadan önce seçin</span><div class="segment" id="objectiveSegment" role="group" aria-label="Birincil optimizasyon hedefi"><button type="button" data-objective="count">En az levha</button><button type="button" data-objective="area">Minimum brüt fire</button><button type="button" data-objective="cost">Minimum kayıtlı stok maliyeti</button></div><p class="settings-note">Brüt fire = kullanılan stokların toplam alanı − parçaların net alanı. Kayıtlı maliyet, stokların kendi fiyatıdır; varsayımsal artık değeri hesaba katılmaz. Minimum stok sayısı ayrı raporlanır.</p></div>
       <div class="settings-section"><div class="fields"><div class="field"><label for="unitSelect">Boy / en birimi</label><select id="unitSelect"><option value="cm">Santimetre (cm)</option><option value="mm">Milimetre (mm)</option></select></div><div class="field"><label for="kerfInput">Testere payı (mm)</label><input id="kerfInput" inputmode="decimal" type="text" value="3"></div><div class="field"><label for="trimInput">Kenar fire payı (mm / kenar)</label><input id="trimInput" inputmode="decimal" type="text" value="0"></div><div class="field"><label for="narrowScrapSelect">Dar artık kesimi</label><select id="narrowScrapSelect"><option value="closed">Kapalı</option><option value="open">Açık</option></select></div><div class="field"><label for="projectName">Proje adı</label><input id="projectName" type="text" placeholder="Yeni proje" maxlength="60"></div></div></div>
       <div class="settings-section legacy-cut-mode" hidden><span class="settings-label">Kesim yöntemi</span><div class="segment" id="modeSegment"><button data-mode="nest" class="active" type="button">Serbest yerleşim</button><button data-mode="guillotine" type="button">Düz kesim</button></div><p class="settings-note" id="modeHelp">Serbest yerleşim: daha sıkı dizilim; CNC ve uygun içten kesim yöntemleri için.</p></div>
       <div class="settings-section legacy-price-mode" hidden><span class="settings-label">Malzeme fiyatı yöntemi</span><div class="segment" id="priceSegment"><button data-price="m3" class="active" type="button">m³ fiyatı</button><button data-price="panel" type="button">Panel fiyatı</button></div><div class="field" id="m3Field" style="margin-top:11px"><label for="m3Input">1 m³ malzeme fiyatı (₺)</label><input id="m3Input" type="text" inputmode="decimal" value="25000"></div><p class="settings-note" id="priceHelp">Toplam maliyet, kullanılan stokların hacmine göre hesaplanır. Kalınlık belirtilmemişse kesim planı oluşturulur ancak m³ maliyeti hesaplanamaz.</p></div>
@@ -218,7 +218,7 @@ html,body{background:white!important;color:#26432d!important;print-color-adjust:
 <main class="main-area" id="results">
   <section class="card hero hidden" id="quantityResult" aria-live="polite"></section>
   <section class="card hero"><div class="eyebrow">PROJE ANALİZİ</div><h1 id="resultTitle">Kesim planı</h1><div class="hero-sub" id="summarySub">Parçalar ve stok hazır.</div>
-    <div id="autoPlanChoice" class="auto-plan-choice hidden"><strong>Hedefe göre alternatif taslaklar</strong><div class="segment"><button type="button" data-choice="area">Minimum brüt fire</button><button type="button" data-choice="economic">Minimum kayıtlı maliyet</button></div><p id="autoPlanNote" class="settings-note"></p></div>
+    <div id="autoPlanChoice" class="auto-plan-choice hidden"><strong>Hedefe göre alternatif taslaklar</strong><div class="segment"><button type="button" data-choice="minimum">En az levha</button><button type="button" data-choice="area">Minimum brüt fire</button><button type="button" data-choice="economic">Minimum kayıtlı maliyet</button></div><p id="autoPlanNote" class="settings-note"></p></div>
     <div class="metrics"><div class="metric feature"><strong id="mSheets">—</strong><span>Gerekli stok</span></div><div class="metric"><strong id="mYield">—</strong><span>Verimlilik</span></div><div class="metric"><strong id="mCost">—</strong><span>Malzeme maliyeti</span></div><div class="metric"><strong id="mParts">—</strong><span>Yerleşen parça</span></div></div>
     <div class="status-line" id="status"><span class="status-dot"></span><span>Hesaplamak için düğmeye basın.</span></div>
     <div class="exact-search-line production-safety hidden" id="productionSafetyLine" role="alert">
@@ -226,7 +226,7 @@ html,body{background:white!important;color:#26432d!important;print-color-adjust:
         Bu plan yalnızca geometrik bir taslaktır. Panel testeresi için her kesim,
         mevcut iş parçasının bir kenarından karşı kenarına ulaşmalıdır.</span>
       <div class="exact-search-actions"><button class="btn small primary" type="button" id="productionSafetySwitch">Düz kesim planı oluştur</button></div>
-    </div><div class="optimality-row" id="optimalityRow">Minimum stok sayısı: hesaplama bekleniyor.</div><div class="optimality-row" id="grossWasteProofRow">Brüt fire optimumluğu: hesaplama bekleniyor.</div><div class="optimality-row" id="globalCostProofRow">Maliyet optimumluğu: hesaplama bekleniyor.</div>
+    </div><div class="optimality-row" id="selectedGoalProof" role="status">Hedef sonucu: hesaplama bekleniyor.</div><div class="optimality-row" id="optimalityRow">Minimum stok sayısı: hesaplama bekleniyor.</div><div class="optimality-row" id="grossWasteProofRow">Brüt fire optimumluğu: hesaplama bekleniyor.</div><div class="optimality-row" id="globalCostProofRow">Maliyet optimumluğu: hesaplama bekleniyor.</div>
     <div class="exact-search-line hidden" id="exactSearchLine" role="status" aria-live="polite">
       <span id="exactSearchText"></span>
       <div class="exact-search-actions">
@@ -234,6 +234,7 @@ html,body{background:white!important;color:#26432d!important;print-color-adjust:
         <button class="btn small" id="exactSearchCancel" type="button" aria-label="Kesin aramayı durdur">Durdur</button>
       </div>
     </div>
+    <div class="exact-search-line hidden" id="multiplicitySearchLine" role="status" aria-live="polite"><span id="multiplicitySearchText"></span></div>
     <div class="exact-search-line hidden" id="economySearchLine" role="status" aria-live="polite">
       <span id="economySearchText"></span>
       <div class="exact-search-actions">
@@ -364,6 +365,7 @@ html,body{background:white!important;color:#26432d!important;print-color-adjust:
 <script src="./engine/quantity-plan.js"></script>
 <script src="./engine/cutting-engine.js"></script>
 <script src="./engine/material-allocator.js"></script>
+<script src="./engine/candidate-pool.js"></script>
 <script src="./engine/production-archive.js"></script>
 <script>
 (()=>{'use strict';
@@ -379,7 +381,7 @@ function ensurePartLabels(rows){const used=new Set(rows.map(p=>String(p.label??'
 const round=(n,d=3)=>Math.round(n*10**d)/10**d;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultData=()=>({version:2,partsThicknessEnabled:true,stocksThicknessEnabled:true,
- project:'Yeni proje',unit:'cm',kerf:3,trim:0,allowNarrowScrapCuts:false,offcutMinEdgeMm:50,offcutMinAreaCm2:100,
+ project:'Yeni proje',unit:'cm',kerf:3,trim:0,allowNarrowScrapCuts:false,enableMultiplicitySolver:false,offcutMinEdgeMm:50,offcutMinAreaCm2:100,
  offcutValuePerM2:'',useRemnantStock:true,mode:'guillotine',
  priceMode:'panel',objective:'cost',m3Price:25000,materialMode:'single',singleMaterial:'',
  singleCategory:'panel',allowedStockIds:null,parts:[],stocks:[]});
@@ -393,11 +395,11 @@ const save=()=>{try{
  const localState=cloudInventoryActive&&localFullStockShadow?
  {...state,stocks:convertFullStockUnits(localFullStockShadow,localFullStockUnit,state.unit)}:state;
  localStorage.setItem('beythaus-cut-v2',JSON.stringify(localState));if(typeof projectLibrary!=='undefined'&&activeProjectId){let p=projectLibrary.find(x=>x.id===activeProjectId);if(p){p.name=String(state.project||'İsimsiz proje').slice(0,60);p.updatedAt=Date.now();p.data=JSON.parse(JSON.stringify(localState));localStorage.setItem('beythaus-cut-project-library-v1',JSON.stringify(projectLibrary))}}}catch(err){console.warn('Yerel kayıt yapılamadı',err)}};
-function sanitize(o){if(!o||typeof o!=='object'||!Array.isArray(o.parts)||!Array.isArray(o.stocks))throw Error('Geçersiz proje dosyası');let p=defaultData();p.project=String(o.project||p.project).slice(0,60);p.unit=o.unit==='mm'?'mm':'cm';p.kerf=Number.isFinite(val(o.kerf))?val(o.kerf):3;p.trim=Number.isFinite(val(o.trim))?val(o.trim):0;p.allowNarrowScrapCuts=o.allowNarrowScrapCuts===true;p.offcutMinEdgeMm=Number.isFinite(val(o.offcutMinEdgeMm))?val(o.offcutMinEdgeMm):50;p.offcutMinAreaCm2=Number.isFinite(val(o.offcutMinAreaCm2))?val(o.offcutMinAreaCm2):100;
+function sanitize(o){if(!o||typeof o!=='object'||!Array.isArray(o.parts)||!Array.isArray(o.stocks))throw Error('Geçersiz proje dosyası');let p=defaultData();p.project=String(o.project||p.project).slice(0,60);p.unit=o.unit==='mm'?'mm':'cm';p.kerf=Number.isFinite(val(o.kerf))?val(o.kerf):3;p.trim=Number.isFinite(val(o.trim))?val(o.trim):0;p.allowNarrowScrapCuts=o.allowNarrowScrapCuts===true;p.enableMultiplicitySolver=false;p.offcutMinEdgeMm=Number.isFinite(val(o.offcutMinEdgeMm))?val(o.offcutMinEdgeMm):50;p.offcutMinAreaCm2=Number.isFinite(val(o.offcutMinAreaCm2))?val(o.offcutMinAreaCm2):100;
 p.offcutValuePerM2=String(o.offcutValuePerM2??'').trim()!==''&&
  Number.isFinite(val(o.offcutValuePerM2))&&val(o.offcutValuePerM2)>=0?
  String(val(o.offcutValuePerM2)):'';
-p.objective=o.objective==='area'?'area':'cost';p.useRemnantStock=o.useRemnantStock!==false;p.mode=o.mode==='nest'?'nest':'guillotine';p.materialMode=['single','auto','manual'].includes(o.materialMode)?o.materialMode:(new Set(o.parts.map(x=>String(x.material||'Ahşap'))).size>1?'manual':'single');p.singleMaterial=String(o.singleMaterial||o.parts[0]?.material||'Ahşap').slice(0,80);p.singleCategory=o.singleCategory==='panel'?'panel':o.singleCategory==='masif'?'masif':(o.priceMode==='panel'?'panel':'masif');p.allowedStockIds=Array.isArray(o.allowedStockIds)?o.allowedStockIds.filter(x=>typeof x==='string'):null;p.priceMode=o.priceMode==='panel'?'panel':'m3';p.m3Price=Number.isFinite(val(o.m3Price))?val(o.m3Price):25000;p.partsThicknessEnabled=typeof o.partsThicknessEnabled==='boolean'?o.partsThicknessEnabled:o.parts.some(x=>String(x.t??'').trim()!=='');p.stocksThicknessEnabled=typeof o.stocksThicknessEnabled==='boolean'?o.stocksThicknessEnabled:o.stocks.some(x=>String(x.t??'').trim()!=='');p.parts=o.parts.map(x=>({id:typeof x.id==='string'&&x.id?x.id:uid(),l:x.l??'',w:x.w??'',t:x.t??'',qty:x.qty??1,material:String(x.material??'Ahşap').slice(0,80),category:x.category==='masif'?'masif':x.category==='panel'?'panel':(o.priceMode==='panel'?'panel':'masif'),grain:window.BeythausMaterialPolicy.grain(x.grain),label:String(x.label??'').slice(0,70),rotate:x.rotate!==false}));p.stocks=o.stocks.map(x=>({id:typeof x.id==='string'&&x.id?x.id:uid(),l:x.l??'',w:x.w??'',t:x.t??'',qty:x.qty??1,material:String(x.material??'Ahşap').slice(0,80),category:x.category==='masif'?'masif':x.category==='panel'?'panel':(o.priceMode==='panel'?'panel':'masif'),priceUnit:x.priceUnit==='m3'||x.priceUnit==='panel'?x.priceUnit:(x.category==='masif'||(!x.category&&o.priceMode!=='panel')?'m3':'panel'),grain:window.BeythausMaterialPolicy.grain(x.grain),location:String(x.location||'').slice(0,80),price:x.priceUnit?x.price??'':(x.category==='masif'||(!x.category&&o.priceMode!=='panel')?o.m3Price??'':x.price??'')}));return p}
+p.objective=['count','area','cost'].includes(o.objective)?o.objective:'cost';p.useRemnantStock=o.useRemnantStock!==false;p.mode=o.mode==='nest'?'nest':'guillotine';p.materialMode=['single','auto','manual'].includes(o.materialMode)?o.materialMode:(new Set(o.parts.map(x=>String(x.material||'Ahşap'))).size>1?'manual':'single');p.singleMaterial=String(o.singleMaterial||o.parts[0]?.material||'Ahşap').slice(0,80);p.singleCategory=o.singleCategory==='panel'?'panel':o.singleCategory==='masif'?'masif':(o.priceMode==='panel'?'panel':'masif');p.allowedStockIds=Array.isArray(o.allowedStockIds)?o.allowedStockIds.filter(x=>typeof x==='string'):null;p.priceMode=o.priceMode==='panel'?'panel':'m3';p.m3Price=Number.isFinite(val(o.m3Price))?val(o.m3Price):25000;p.partsThicknessEnabled=typeof o.partsThicknessEnabled==='boolean'?o.partsThicknessEnabled:o.parts.some(x=>String(x.t??'').trim()!=='');p.stocksThicknessEnabled=typeof o.stocksThicknessEnabled==='boolean'?o.stocksThicknessEnabled:o.stocks.some(x=>String(x.t??'').trim()!=='');p.parts=o.parts.map(x=>({id:typeof x.id==='string'&&x.id?x.id:uid(),l:x.l??'',w:x.w??'',t:x.t??'',qty:x.qty??1,material:String(x.material??'Ahşap').slice(0,80),category:x.category==='masif'?'masif':x.category==='panel'?'panel':(o.priceMode==='panel'?'panel':'masif'),grain:window.BeythausMaterialPolicy.grain(x.grain),label:String(x.label??'').slice(0,70),rotate:x.rotate!==false}));p.stocks=o.stocks.map(x=>({id:typeof x.id==='string'&&x.id?x.id:uid(),l:x.l??'',w:x.w??'',t:x.t??'',qty:x.qty??1,material:String(x.material??'Ahşap').slice(0,80),category:x.category==='masif'?'masif':x.category==='panel'?'panel':(o.priceMode==='panel'?'panel':'masif'),priceUnit:x.priceUnit==='m3'||x.priceUnit==='panel'?x.priceUnit:(x.category==='masif'||(!x.category&&o.priceMode!=='panel')?'m3':'panel'),grain:window.BeythausMaterialPolicy.grain(x.grain),location:String(x.location||'').slice(0,80),price:x.priceUnit?x.price??'':(x.category==='masif'||(!x.category&&o.priceMode!=='panel')?o.m3Price??'':x.price??'')}));return p}
 try{state=sanitize(stored()||defaultData())}catch{state=defaultData()}
 
 // A separate, device-local physical stock ledger. Every item represents ONE
@@ -710,7 +712,7 @@ function deleteRemnant(id){
  changed();return true
 }
 function remnantPlanSignature(result){
- const payload={project:activeProjectId,kerf:state.kerf,trim:state.trim,allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,mode:state.mode,
+ const payload={project:activeProjectId,kerf:state.kerf,trim:state.trim,allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,enableMultiplicitySolver:false,mode:state.mode,
   boards:result.bins.map(b=>({stock:[
    b.stock.isRemnant?b.stock.remnantId:'raw',b.stock.l,b.stock.w,
    b.stock.physicalThickness??b.stock.t,b.stock.material],
@@ -764,7 +766,7 @@ function cloudProductionPayload(){
  const request={operationId:opId,kind:'production_v2',payload:{
   batchId,projectName:state.project,signature:remnantPlanSignature(solution),
   usedFull:[...usedFull.values()],consumed,created,extraCost,extraNote,
-  planSnapshot:{kerf:val(state.kerf),trim:val(state.trim),allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,bins}}};
+  planSnapshot:{kerf:val(state.kerf),trim:val(state.trim),allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,enableMultiplicitySolver:false,bins}}};
  solution.cloudProductionRequest=request;
  return request
 }
@@ -831,7 +833,7 @@ function registerRemnantProduction(){
   signature,createdAt:now,usedIds,usedFullStocks,createdIds:created.map(p=>p.id),
   grossStockCost,offcutBookValue,materialCost,extraCost,extraNote,totalCost,
   priceBasis:'recorded-stock-value-v1',productionCompleted:true,
-  planSnapshot:{kerf:val(state.kerf),trim:val(state.trim),allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,
+  planSnapshot:{kerf:val(state.kerf),trim:val(state.trim),allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,enableMultiplicitySolver:false,
    bins:solution.bins.map(b=>({stockId:b.stock.id,material:b.stock.material,
     stock:{id:b.stock.id,l:b.stock.l,w:b.stock.w,t:b.stock.physicalThickness??b.stock.t,
      material:b.stock.displayMaterial||String(b.stock.material).split('|').slice(1).join('|'),
@@ -1013,7 +1015,7 @@ function renderRows(){
 function syncThicknessVisibility(){if(state.parts.some(p=>stockKind(p)==='masif'))state.partsThicknessEnabled=true;for(const [flag,cardId,buttonId] of [['partsThicknessEnabled','partsCard','partsThicknessToggle'],['stocksThicknessEnabled','stocksCard','stocksThicknessToggle']]){const on=state[flag]!==false,btn=byId(buttonId);byId(cardId).classList.toggle('thickness-off',!on);btn.setAttribute('aria-pressed',String(on));btn.textContent='Kalınlık '+(on?'✓':'＋');btn.classList.toggle('thickness-on',on)}}
 for(const [flag,buttonId] of [['partsThicknessEnabled','partsThicknessToggle'],['stocksThicknessEnabled','stocksThicknessToggle']])byId(buttonId).onclick=()=>{if(flag==='partsThicknessEnabled'&&state.parts.some(p=>stockKind(p)==='masif')&&state[flag]){toast('Masif parçalarda kalınlık zorunludur.');return}state[flag]=!state[flag];syncThicknessVisibility();changed()};
 function syncSettings(){syncThicknessVisibility();byId('unitSelect').value=state.unit;byId('kerfInput').value=state.kerf;byId('trimInput').value=state.trim;byId('narrowScrapSelect').value=state.allowNarrowScrapCuts===true?'open':'closed';byId('projectName').value=state.project;byId('m3Input').value=state.m3Price;byId('offcutEdgeInput').value=state.offcutMinEdgeMm;byId('offcutAreaInput').value=state.offcutMinAreaCm2;byId('offcutValueInput').value=state.offcutValuePerM2??'';byId('useRemnantStockInput').checked=state.useRemnantStock;for(const b of qsa('#objectiveSegment button')){const selected=b.dataset.objective===state.objective;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected))}for(const b of qsa('#modeSegment button'))b.classList.toggle('active',b.dataset.mode===state.mode);for(const b of qsa('#priceSegment button'))b.classList.toggle('active',b.dataset.price===state.priceMode);byId('m3Field').classList.toggle('hidden',state.priceMode==='panel');byId('priceHelp').textContent=state.priceMode==='m3'?'Toplam maliyet, kullanılan tam stokların hacmine göre hesaplanır.':'Her stok satırının ₺ / Panel fiyatı kullanılır.';byId('modeHelp').textContent=state.mode==='nest'?'Serbest yerleşim: daha sıkı dizilim; CNC ve uygun içten kesim yöntemleri için.':'Düz kesim: her adımda kenardan kenara tam kesim yapılabilecek yerleşim.';byId('resultTitle').textContent=state.project||'Kesim planı'}
-function changed(){cancelConstructiveSearch(true);clearQuantityResult();autoPlanCache=null;cancelExactSearch(true);cancelEconomySearch(true);dirty=true;lastAudit=null;refreshRemnantUI();refreshProductionSafety();byId('planCard').querySelector('.card-title').textContent=state.mode==='nest'?'Yerleşim taslağı · Üretime uygun değil':'Kesim yerleşimi';byId('optimalityRow').textContent='Girdiler değişti. Optimumluk yeniden hesaplanmalı.';byId('optimalityRow').classList.remove('is-proven');byId('grossWasteProofRow').textContent='Girdiler değişti. Brüt fire yeniden hesaplanmalı.';byId('grossWasteProofRow').classList.remove('is-proven');byId('globalCostProofRow').textContent='Girdiler değişti. Maliyet optimumluğu yeniden hesaplanmalı.';byId('globalCostProofRow').classList.remove('is-proven');invalidateCachedPdf();save();if(solution){for(const id of ['zoomBtn','downloadPdfTopBtn','printBtn'])byId(id).disabled=true;byId('status').className='status-line warning';byId('status').innerHTML='<span class="status-dot"></span><span>Girdiler değişti. Yeni plan için tekrar hesaplayın.</span>'}}
+function changed(){cancelConstructiveSearch(true);cancelFirstPlan();cancelAdvancedSearch();clearQuantityResult();autoPlanCache=null;cancelExactSearch(true);cancelEconomySearch(true);dirty=true;lastAudit=null;refreshRemnantUI();refreshProductionSafety();byId('planCard').querySelector('.card-title').textContent=state.mode==='nest'?'Yerleşim taslağı · Üretime uygun değil':'Kesim yerleşimi';byId('selectedGoalProof').textContent='Hedef sonucu: yeniden hesaplayın.';byId('selectedGoalProof').classList.remove('is-proven');byId('optimalityRow').textContent='Girdiler değişti. Optimumluk yeniden hesaplanmalı.';byId('optimalityRow').classList.remove('is-proven');byId('grossWasteProofRow').textContent='Girdiler değişti. Brüt fire yeniden hesaplanmalı.';byId('grossWasteProofRow').classList.remove('is-proven');byId('globalCostProofRow').textContent='Girdiler değişti. Maliyet optimumluğu yeniden hesaplanmalı.';byId('globalCostProofRow').classList.remove('is-proven');invalidateCachedPdf();save();if(solution){for(const id of ['zoomBtn','downloadPdfTopBtn','printBtn'])byId(id).disabled=true;byId('status').className='status-line warning';byId('status').innerHTML='<span class="status-dot"></span><span>Girdiler değişti. Yeni plan için tekrar hesaplayın.</span>'}}
 function toast(msg){const el=byId('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2800)}
 function bindTable(id,key){
  const root=byId(id);
@@ -1215,7 +1217,7 @@ function normalize(grouped=false){
  if(!parts.length)errors.push('En az bir geçerli parça girin.');
  if(!stocks.some(s=>s.qty>0))errors.push('Hesaplama için en az bir uygun stok seçin.');
  if(state.materialMode==='single'&&!single)errors.push('Tek tip için stoktan malzeme seçin.');
- return {parts,stocks,kerf,trim,allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,m3:null,minEdge,minArea,errors}
+ return {parts,stocks,kerf,trim,allowNarrowScrapCuts:state.allowNarrowScrapCuts===true,enableMultiplicitySolver:false,m3:null,minEdge,minArea,errors}
 }
 // Engineering boundary: the calculation and production auditor are now
 // independent of the DOM. Changes to the current project are read dynamically.
@@ -1255,7 +1257,7 @@ function planHtml(bin){
  '<p>Net mesafe, kesilecek alt parçanın sol veya üst kenarından ölçülür; testere kalınlığı ayrıca hesaba katılmıştır. Bağlama ve kesme güvenliği operatör tarafından doğrulanmalıdır.</p></div></details>';
  return base+'<div class="offcut-panels">'+offcutPanel+stepsPanel+'</div>';
 }
-function showEmpty(){cancelConstructiveSearch(true);clearQuantityResult();cancelExactSearch(true);cancelEconomySearch(true);dirty=true;lastAudit=null;refreshRemnantUI();refreshProductionSafety();byId('planCard').querySelector('.card-title').textContent=state.mode==='nest'?'Yerleşim taslağı · Üretime uygun değil':'Kesim yerleşimi';byId('optimalityRow').textContent='Minimum stok sayısı: hesaplama bekleniyor.';byId('optimalityRow').classList.remove('is-proven');byId('grossWasteProofRow').textContent='Brüt fire optimumluğu: hesaplama bekleniyor.';byId('grossWasteProofRow').classList.remove('is-proven');byId('globalCostProofRow').textContent='Girdiler değişti. Maliyet optimumluğu yeniden hesaplanmalı.';byId('globalCostProofRow').classList.remove('is-proven');invalidateCachedPdf();byId('mSheets').textContent='—';byId('mYield').textContent='—';byId('mCost').textContent='—';byId('mParts').textContent='—';byId('summarySub').textContent='Parçalar ve stok hazır.';byId('status').className='status-line';byId('status').innerHTML='<span class="status-dot"></span><span>Hesaplamak için düğmeye basın.</span>';byId('planTabs').innerHTML='';byId('planBody').className='empty-state';byId('planBody').innerHTML='<div class="empty-icon">▤</div><strong>Kesim planı burada görünecek</strong><p>Parça ve stok ölçülerini girip yerleşimi hesaplayın. Masif parçalarında kalınlık zorunludur.</p>';byId('costDetails').innerHTML='<p style="color:#8a968d;font-size:12px">Hesaplama bekleniyor.</p>';byId('cutDetails').innerHTML='<p style="color:#8a968d;font-size:12px">Hesaplama bekleniyor.</p>';for(const id of ['zoomBtn','downloadPdfTopBtn','printBtn'])byId(id).disabled=true}
+function showEmpty(){cancelConstructiveSearch(true);cancelFirstPlan();cancelAdvancedSearch();clearQuantityResult();cancelExactSearch(true);cancelEconomySearch(true);dirty=true;lastAudit=null;refreshRemnantUI();refreshProductionSafety();byId('planCard').querySelector('.card-title').textContent=state.mode==='nest'?'Yerleşim taslağı · Üretime uygun değil':'Kesim yerleşimi';byId('selectedGoalProof').textContent='Hedef sonucu: hesaplama bekleniyor.';byId('selectedGoalProof').classList.remove('is-proven');byId('optimalityRow').textContent='Minimum stok sayısı: hesaplama bekleniyor.';byId('optimalityRow').classList.remove('is-proven');byId('grossWasteProofRow').textContent='Brüt fire optimumluğu: hesaplama bekleniyor.';byId('grossWasteProofRow').classList.remove('is-proven');byId('globalCostProofRow').textContent='Girdiler değişti. Maliyet optimumluğu yeniden hesaplanmalı.';byId('globalCostProofRow').classList.remove('is-proven');invalidateCachedPdf();byId('mSheets').textContent='—';byId('mYield').textContent='—';byId('mCost').textContent='—';byId('mParts').textContent='—';byId('summarySub').textContent='Parçalar ve stok hazır.';byId('status').className='status-line';byId('status').innerHTML='<span class="status-dot"></span><span>Hesaplamak için düğmeye basın.</span>';byId('planTabs').innerHTML='';byId('planBody').className='empty-state';byId('planBody').innerHTML='<div class="empty-icon">▤</div><strong>Kesim planı burada görünecek</strong><p>Parça ve stok ölçülerini girip yerleşimi hesaplayın. Masif parçalarında kalınlık zorunludur.</p>';byId('costDetails').innerHTML='<p style="color:#8a968d;font-size:12px">Hesaplama bekleniyor.</p>';byId('cutDetails').innerHTML='<p style="color:#8a968d;font-size:12px">Hesaplama bekleniyor.</p>';for(const id of ['zoomBtn','downloadPdfTopBtn','printBtn'])byId(id).disabled=true}
 function kv(k,v){return`<div class="kv"><span>${esc(k)}</span><strong>${v}</strong></div>`}
 let lastAudit=null;
 function refreshProductionSafety(){
@@ -1263,7 +1265,23 @@ function refreshProductionSafety(){
  if(line)line.classList.toggle('hidden',state.mode==='guillotine');
 }
 let boundProofWorker=null,boundProofRequest=0,boundProofTimer=null;
+function showSelectedGoal(plan){
+ const line=byId('selectedGoalProof'),target=state.objective;
+ line.classList.remove('is-proven');
+ if(state.mode!=='guillotine'){line.textContent='Yerleşim taslağı; üretim kanıtı yok.';return}
+ const globalProof=target==='count'?plan.globalCountProof:target==='area'?plan.globalAreaProof:plan.globalCostProof;
+ const exact=target==='count'?plan.stockProof:plan.economyProof?.objective===target?plan.economyProof:null;
+ const cert=exact?.proven?exact:globalProof??exact;
+ const result=window.BeythausCandidatePool?.outcome(plan,target,cert)??{status:'unproven'};
+ const label=target==='count'?'Levha sayısı':target==='area'?'Brüt stok alanı':'Kayıtlı stok maliyeti';
+ const descriptions={incomplete:'Süre içinde tam plan bulunamadı.', 'unknown-price':'Maliyet farkı için stok fiyatları gerekli.',
+  proven:label+': Kanıtlı optimum',gap:label+': Alt sınırın %'+fmt(result.percent,2)+' üstünde',
+  unproven:label+': Tam plan doğrulandı; optimum kanıtlanmadı.'};
+ line.textContent=descriptions[result.status];
+ line.classList.toggle('is-proven',result.status==='proven');
+}
 function syncSelectedObjectiveProof(plan){
+ if(plan&&solution===plan&&!dirty)showSelectedGoal(plan);
  const p=plan?.economyProof,objective=state.objective==='area'?'area':'cost';
  if(!p?.proven||p.objective!==objective||state.mode!=='guillotine'||dirty||solution!==plan)return;
  if(objective==='area'&&Number.isFinite(p.minimumArea)&&Math.abs(p.minimumArea-plan.stockArea)<0.01){
@@ -1375,7 +1393,7 @@ function certifyLargePlan(data,plan){
   }
  },8500);
  worker.postMessage({type:'certify',requestId,
-  data:{parts:data.parts,stocks:data.stocks,trim:data.trim,kerf:data.kerf,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true},
+  data:{parts:data.parts,stocks:data.stocks,trim:data.trim,kerf:data.kerf,enableMultiplicitySolver:false,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true},
   plan:{bins:plan.bins.map(()=>({})),stockArea:plan.stockArea,cost:plan.cost,
    placedCount:plan.placedCount,unplaced:plan.unplaced,stockProof:plan.stockProof},
   allowMaterialAssignment:state.materialMode==='auto',priceMode:state.priceMode,m3:data.m3});
@@ -1693,7 +1711,7 @@ function cancelExactSearch(silent=true){
  if(silent)byId('exactSearchLine').classList.add('hidden');
  else if(wasRunning)exactSearchStatus('Kesin arama durduruldu. Mevcut kesim planı geçerlidir; optimumluk ayrıca kanıtlanmış değildir.','warning');
 }
-byId('exactSearchCancel').onclick=()=>{cancelExactSearch(false);cancelConstructiveSearch(false);cancelEconomySearch(true)};
+byId('exactSearchCancel').onclick=()=>{cancelAdvancedSearch();cancelExactSearch(false);cancelConstructiveSearch(false);cancelEconomySearch(true)};
 byId('exactSearchApply').onclick=()=>{
  const pending=exactPending;
  if(!pending||dirty||solution!==pending.source){
@@ -1704,6 +1722,7 @@ byId('exactSearchApply').onclick=()=>{
   cancelEconomySearch(true);
   showResult(pending.data,pending.proposal);
   startEconomyWorker(pending.data,pending.proposal);
+  startAdvancedAfterLegacy(pending.data);
   exactSearchStatus('Daha az stok kullanan kesin yerleşim uygulandı. Maliyet, seçilen stoklara göre güncellendi.');
   toast('Alternatif yerleşim uygulandı: '+pending.saved+' stok daha az.');
  }catch(error){
@@ -1712,6 +1731,116 @@ byId('exactSearchApply').onclick=()=>{
  }
 };
 window.addEventListener('pagehide',()=>cancelExactSearch(true));
+
+/* Opt-in multiplicity candidate. Legacy Workers remain unchanged and finish
+   first. A candidate is compared to the final displayed legacy incumbent,
+   not the fast initial plan. This is never an optimum certificate. */
+let advancedWorker=null,advancedTimer=null,advancedRequest=0;
+function advancedSearchStatus(message,kind){
+ const line=byId('multiplicitySearchLine');
+ line.classList.remove('hidden');line.dataset.state=kind;
+ byId('multiplicitySearchText').textContent=message;
+}
+function cancelAdvancedSearch(){
+ advancedRequest++;
+ if(advancedTimer!==null){clearTimeout(advancedTimer);advancedTimer=null}
+ if(advancedWorker){advancedWorker.terminate();advancedWorker=null}
+ byId('multiplicitySearchLine').classList.add('hidden');
+}
+window.addEventListener('pagehide',cancelAdvancedSearch);
+function advancedBetter(candidate,old,data,objective){
+ if(!candidate||!Array.isArray(candidate.bins)||!candidate.bins.length||
+   !Array.isArray(candidate.unplaced)||candidate.unplaced.length||
+   candidate.placedCount!==data.parts.length)return false;
+ const a=auditCutPlan(candidate,data),v=window.BeythausPhysicalVerifier.verifyPlan(data,candidate);
+ if(!a.ok||!v.ok||!v.complete)throw Error('Çift fiziksel denetim başarısız.');
+ const area=candidate.bins.reduce((sum,b)=>sum+b.stock.l*b.stock.w,0);
+ const costs=candidate.bins.map(b=>binCost(data.stocks.find(s=>s.id===b.stock.id),{priceMode:state.priceMode,m3:data.m3}));
+ const unknown=costs.filter(c=>c===null).length,cost=unknown?null:costs.reduce((a,b)=>a+b,0);
+ if(Math.abs(candidate.stockArea-area)>1e-7||candidate.unknownCostBins!==unknown||
+   (cost===null?candidate.cost!==null:!Number.isFinite(candidate.cost)||Math.abs(candidate.cost-cost)>1e-7))
+  throw Error('Adayın alan/maliyet bilgisi uyuşmuyor.');
+ if(objective==='cost'&&cost===null)return false;
+ if(old.unplaced.length)return true;
+ const score=p=>objective==='count'?p.bins.length:objective==='area'?p.stockArea:p.cost;
+ const aScore=score(candidate),bScore=score(old);
+ if(!Number.isFinite(aScore)||!Number.isFinite(bScore))return false;
+ if(aScore<bScore-1e-7)return true;
+ if(aScore>bScore+1e-7)return false;
+ const largest=p=>p.bins.reduce((max,b)=>Math.max(max,...collectOffcuts(b).pieces.map(x=>x.area),0),0);
+ return largest(candidate)>largest(old)+1e-7;
+}
+function startAdvancedAfterLegacy(data){
+ if(state.enableMultiplicitySolver!==true||state.mode!=='guillotine')return;
+ cancelAdvancedSearch();
+ const requestId=advancedRequest,goal=state.objective,projectState=state,started=Date.now();
+ // Count is an experimental test target; the existing public UI still has
+ // area/cost only. Never change the legacy goal or its three Worker payloads.
+ const objective=goal==='count'?'count':goal==='area'?'area':'cost';
+ const current=()=>requestId===advancedRequest&&state===projectState&&
+  state.enableMultiplicitySolver===true&&state.mode==='guillotine'&&state.objective===goal&&!dirty;
+ const limited=reason=>advancedSearchStatus('Sınırlı arama, optimum iddiası yok ('+reason+'). Mevcut plan korundu.','warning');
+ advancedSearchStatus('Eski arama zincirinin son sonucu bekleniyor.','running');
+ function wait(){
+  advancedTimer=null;
+  if(!current())return cancelAdvancedSearch();
+  if(constructiveWorker||exactWorker||economyWorker){
+   if(Date.now()-started>=25000)return limited('legacyWaitTimeout');
+   advancedTimer=setTimeout(wait,40);return;
+  }
+  const incumbent=solution;
+  if(!incumbent)return limited('noIncumbent');
+  let worker;
+  try{worker=new Worker('./advanced-search-worker.js')}
+  catch(error){limited('workerUnavailable');return;}
+  advancedWorker=worker;
+  advancedSearchStatus('Çarpanlı fiziksel arama çalışıyor.','running');
+  function stop(){
+   if(requestId!==advancedRequest||advancedWorker!==worker)return false;
+   if(advancedTimer!==null){clearTimeout(advancedTimer);advancedTimer=null}
+   worker.terminate();advancedWorker=null;return true;
+  }
+  worker.onerror=()=>{if(stop()&&current())limited('workerError')};
+  worker.onmessage=event=>{
+   const r=event.data;
+   if(r?.requestId!==requestId||!stop())return;
+   if(!current()||solution!==incumbent)return;
+   if(r.type!=='construct-finished'||r.proof!=='none'||typeof r.limitReached!=='boolean'){
+    limited('invalidResponse');return;
+   }
+   const reasons=Array.isArray(r.limitReasons)&&r.limitReasons.length?r.limitReasons.join(', '):String(r.limitReason||'unknown');
+   const prefix=r.limitReached?'Sınırlı arama, optimum iddiası yok ('+reasons+'). ':
+    r.status==='feasible-uncertified'?'Tam sonuç — optimum iddiası yok. ':'Tam plan bulunamadı; optimum iddiası yok. ';
+   let applied=false;
+   try{
+    if(r.status==='feasible-uncertified'&&advancedBetter(r.plan,incumbent,data,objective)){
+     // A genuine incumbent certificate must not be silently contradicted.
+     const proven=objective==='count'?incumbent.stockProof?.proven:
+      incumbent.economyProof?.proven&&incumbent.economyProof.objective===objective;
+     const metric=p=>objective==='count'?p.bins.length:objective==='area'?p.stockArea:p.cost;
+     if(proven&&metric(r.plan)<metric(incumbent)-1e-7)throw Error('Mevcut optimum kanıtıyla çelişki.');
+     const candidate={...r.plan,search:{...incumbent.search,multiplicity:'feasible-uncertified'},
+      exact:null,economyProof:null,areaProof:null,stockProof:null,
+      globalAreaProof:null,globalCostProof:null,globalCountProof:null};
+     try{showResult(data,candidate)}catch(error){showResult(data,incumbent);throw error}
+     cancelExactSearch(true);cancelEconomySearch(true);
+     if(state.materialMode==='auto'&&autoPlanCache)
+      autoPlanCache[autoPlanCache.selected]={data,plan:candidate};
+     applied=true;
+    }
+    advancedSearchStatus(prefix+(applied?'Daha iyi fiziksel plan uygulandı.':'Mevcut plan korundu.'),
+     r.limitReached||r.status!=='feasible-uncertified'?'warning':'done');
+   }catch(error){
+    advancedSearchStatus(prefix+'Aday reddedildi; mevcut plan korundu.','warning');
+   }
+  };
+  advancedTimer=setTimeout(()=>{if(stop()&&current())limited('browserTimeout')},3500);
+  worker.postMessage({type:'construct',requestId,mode:'guillotine',objective,
+   priceMode:state.priceMode,data:{...data,enableMultiplicitySolver:true},incumbent});
+ }
+ advancedTimer=setTimeout(wait,0);
+}
+
 /* A: production integration of the researched lazy constructor.
    ONLY a complete, independently re-audited candidate may replace a partial
    guillotine plan. Never derive optimum certificates from the constructor. */
@@ -1732,7 +1861,7 @@ function acceptConstructiveWorkerResult(data,initial,response){
   throw Error('Yapıcı aday mevcut çözümün kapsamında değil.');
  // Automatic material assignments are distinct: never silently switch the
  // selected assignment or let a stale candidate override a newly selected one.
- const choice=state.objective==='area'?'area':'economic';
+ const choice=state.objective==='count'?'minimum':state.objective==='area'?'area':'economic';
  if(state.materialMode==='auto'&&
    (autoPlanCache?.selected!==choice||
     autoPlanCache?.[choice]?.data!==data||
@@ -1762,7 +1891,7 @@ function startConstructiveWorker(data,initial){
  // Initial partial solution is safe to display, but not a production plan.
  // Automatic assignment is allowed only for its currently selected snapshot.
  if(!initial.unplaced.length||state.mode!=='guillotine')return;
- const chosen=state.objective==='area'?'area':'economic';
+ const chosen=state.objective==='count'?'minimum':state.objective==='area'?'area':'economic';
  if(state.materialMode==='auto'&&
    (autoPlanCache?.selected!==chosen||
     autoPlanCache?.[chosen]?.data!==data||
@@ -1819,7 +1948,7 @@ function startConstructiveWorker(data,initial){
  constructiveTimer=setTimeout(()=>finish('Yapıcı arama süre sınırına ulaştı (UNKNOWN); mevcut plan korundu.'),2600);
  worker.postMessage({type:'construct',requestId,mode:'guillotine',objective,
   priceMode:state.priceMode,m3:data.m3,data:{
-   parts:data.parts,stocks:data.stocks,kerf:data.kerf,trim:data.trim,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true}})
+   parts:data.parts,stocks:data.stocks,kerf:data.kerf,trim:data.trim,enableMultiplicitySolver:false,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true}})
 }
 
 function acceptExactWorkerResult(data,initial,response){
@@ -1950,9 +2079,9 @@ function startExactWorker(data,initial){
   }
   try{
    const outcome=acceptExactWorkerResult(data,initial,response);
-   const objective=state.objective==='area'?'area':'cost';
-   const oldValue=objective==='area'?initial.stockArea:initial.cost;
-   const newValue=objective==='area'?outcome.proposal.stockArea:outcome.proposal.cost;
+   const objective=state.objective;
+   const metric=p=>objective==='count'?p.bins.length:objective==='area'?p.stockArea:p.cost;
+   const oldValue=metric(initial),newValue=metric(outcome.proposal);
    const cannotCompare=!Number.isFinite(oldValue)||!Number.isFinite(newValue);
    const goalWorse=!cannotCompare&&newValue>oldValue+(objective==='area'?0.00001:0.01);
    if(outcome.improvedCount>0&&(goalWorse||cannotCompare)){
@@ -1986,7 +2115,7 @@ function startExactWorker(data,initial){
        reason:'Kesin levha sayısı araması yalnız seçilmiş malzeme dağılımını kapsar; tüm karma atamalar kanıtlanmadı.'}
     }
     byId('optimalityRow').textContent=stockProofDescription(initial.stockProof);
-    byId('optimalityRow').classList.toggle('is-proven',initial.stockProof.proven)
+    byId('optimalityRow').classList.toggle('is-proven',initial.stockProof.proven);showSelectedGoal(initial)
    }
    const proven=solution.stockProof?.proven;
    if(proven)exactSearchStatus('Kesin arama tamamlandı: minimum stok sayısı kanıtlandı ('+
@@ -2003,7 +2132,7 @@ function startExactWorker(data,initial){
  economySearchStatus('Minimum panel sayısı aramasından sonra ekonomik analiz başlayacak.');
  exactTimer=setTimeout(()=>fail('Kesin arama süre sınırına ulaştı. Mevcut plan geçerli, optimumluk kanıtlanmadı.'),8000);
  worker.postMessage({type:'solve',requestId,mode:state.mode,
-  data:{parts:data.parts,stocks:data.stocks,kerf:data.kerf,trim:data.trim,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true},
+  data:{parts:data.parts,stocks:data.stocks,kerf:data.kerf,trim:data.trim,enableMultiplicitySolver:false,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true},
   incumbentBins:initial.bins.map(b=>({stockId:b.stock.id,material:b.stock.material})),
   bounds:initial.stockProof?.details||[],
   timeBudgetMs:state.mode==='guillotine'?6500:4200,
@@ -2027,7 +2156,7 @@ function cancelEconomySearch(silent=true){
  if(silent)byId('economySearchLine').classList.add('hidden');
  else if(running)economySearchStatus('Ekonomik arama durduruldu. Minimum maliyet kanıtlanmadı.','warning')
 }
-byId('economySearchCancel').onclick=()=>cancelEconomySearch(false);
+byId('economySearchCancel').onclick=()=>{cancelAdvancedSearch();cancelEconomySearch(false)};
 window.addEventListener('pagehide',()=>cancelEconomySearch(true));
 function acceptEconomyWorkerResult(data,initial,response){
  if(response?.type!=='economy-finished'||!Array.isArray(response.groups))
@@ -2125,6 +2254,7 @@ function acceptEconomyWorkerResult(data,initial,response){
   salvageBefore:before,salvageAfter:after}
 }
 function launchEconomyAfterCount(data,plan){
+ if(state.objective==='count')return cancelEconomySearch(true);
  const objective=state.objective==='area'?'area':'cost';
  if(plan.economyProof?.proven&&plan.economyProof.objective===objective&&
    (objective==='area'?Math.abs(plan.economyProof.minimumArea-plan.stockArea)<0.01:
@@ -2136,6 +2266,7 @@ function launchEconomyAfterCount(data,plan){
 }
 function startEconomyWorker(data,initial){
  cancelEconomySearch(true);
+ if(state.objective==='count')return;
  const objective=state.objective==='area'?'area':'cost';
  const label=objective==='area'?'brüt fire':'kayıtlı stok maliyeti';
  if(initial.unplaced.length||!initial.bins.length){
@@ -2215,7 +2346,7 @@ function startEconomyWorker(data,initial){
  };
  economyTimer=setTimeout(()=>fail('Ekonomik arama süre sınırına ulaştı; minimum maliyet kanıtlanmadı.'),6900);
  worker.postMessage({type:'economy',requestId,cutMode:state.mode,objective,priceMode:state.priceMode,
-  m3:data.m3,data:{parts:data.parts,stocks:data.stocks,kerf:data.kerf,trim:data.trim,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true},
+  m3:data.m3,data:{parts:data.parts,stocks:data.stocks,kerf:data.kerf,trim:data.trim,enableMultiplicitySolver:false,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true},
   incumbentBins:initial.bins.map(b=>({stockId:b.stock.id,material:b.stock.material})),
   timeBudgetMs:5300,maxNodes:250000})
 }
@@ -2231,18 +2362,19 @@ byId('economySearchApply').onclick=()=>{
   economySearchStatus('Ekonomik alternatif uygulandı. Ek stok maliyeti: '+money(pending.proposal.cost)+
    '. Bu, minimum panel sayısı veya artık değerinin optimumluğu anlamına gelmez.');
   toast('Yeni kesim planı: '+money(pending.savings)+' daha az stok maliyeti.');
-  startExactWorker(pending.data,pending.proposal)
+  startExactWorker(pending.data,pending.proposal);
+  startAdvancedAfterLegacy(pending.data)
  }catch(error){
   console.error(error);economySearchStatus('Ekonomik alternatif uygulanamadı.','warning')
  }
 };
 
 let autoPlanCache=null;
-const materialAllocator=window.BeythausMaterialAllocator.createAllocator({optimize,audit:auditCutPlan,offcutMetrics,binCost});
+const autoChoice=objective=>objective==='count'?'minimum':objective==='area'?'area':'economic';
 function showAutoPlan(choice){
  const item=autoPlanCache?.[choice];if(!item)return;
- cancelConstructiveSearch(true);cancelExactSearch(true);cancelEconomySearch(true);
- state.objective=choice==='area'?'area':'cost';
+ cancelAdvancedSearch();cancelConstructiveSearch(true);cancelExactSearch(true);cancelEconomySearch(true);
+ state.objective=choice==='minimum'?'count':choice==='area'?'area':'cost';
  syncSettings();save();
  autoPlanCache.selected=choice;
  showResult(item.data,item.plan);
@@ -2254,13 +2386,26 @@ function showAutoPlan(choice){
  byId('optimalityRow').textContent='Karma otomatik: tüm malzeme dağılımlarında minimum stok henüz kanıtlanmadı.';
  byId('optimalityRow').classList.remove('is-proven');
  startExactWorker(item.data,item.plan);
- startConstructiveWorker(item.data,item.plan)
+ startConstructiveWorker(item.data,item.plan);
+ startAdvancedAfterLegacy(item.data)
 }
 byId('autoPlanChoice').onclick=e=>{
  const b=e.target.closest('button[data-choice]');
  if(b&&b.dataset.choice!==autoPlanCache?.selected)showAutoPlan(b.dataset.choice)
 };
-let processing=false;
+let processing=false,firstWorker=null,firstTimer=null,firstRequest=0;
+function resetFirstControls(){
+ processing=false;
+ byId('runBtn').textContent='▣  Yerleşimi hesapla';
+ byId('mobileRunBtn').textContent='▣  Yerleşimi hesapla';
+}
+function cancelFirstPlan(){
+ firstRequest++;
+ if(firstTimer!==null){clearTimeout(firstTimer);firstTimer=null}
+ if(firstWorker){firstWorker.terminate();firstWorker=null}
+ if(processing)resetFirstControls();
+}
+window.addEventListener('pagehide',cancelFirstPlan);
 function clearQuantityResult(){
  const card=byId('quantityResult');
  card.textContent='';
@@ -2272,7 +2417,7 @@ function showQuantityResult(data){
  if(state.mode!=='guillotine'||state.materialMode==='auto'||stocks.length!==1){
   toast('Bu adet için seri kesim tek stok ve sabit malzeme ile çalışır.');return;
  }
- const stock=stocks[0],job={parts:data.parts,stock,trim:data.trim,kerf:data.kerf,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true};
+ const stock=stocks[0],job={parts:data.parts,stock,trim:data.trim,kerf:data.kerf,enableMultiplicitySolver:false,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true};
  const engine=window.BeythausQuantityPlan;
  const mixed=data.parts.length>1;
  const plan=mixed?engine.solveMixed(job):engine.solve({...job,part:p});
@@ -2319,39 +2464,59 @@ function showQuantityResult(data){
 }
 function run(){
  if(processing)return;
- cancelConstructiveSearch(true);cancelExactSearch(true);
+ cancelAdvancedSearch();cancelConstructiveSearch(true);cancelExactSearch(true);
  cancelEconomySearch(true);
  const needsQuantity=state.parts.reduce((n,p)=>n+((String(p.l).trim()||String(p.w).trim())?(val(p.qty)||0):0),0)>1500||
   state.stocks.some(s=>val(s.qty)>99999);
  const data=normalize(needsQuantity);
  if(data.errors.length){toast(data.errors[0]);return}
  if(needsQuantity){showQuantityResult(data);return}
+ const requestId=++firstRequest,project=state,objective=state.objective;
+ let worker;
+ try{worker=new Worker('./initial-plan-worker.js')}
+ catch(error){toast('Bu tarayıcıda arka plan hesaplaması başlatılamadı.');return}
+ firstWorker=worker;
  processing=true;
  byId('runBtn').textContent='Hesaplanıyor…';
  byId('mobileRunBtn').textContent='Hesaplanıyor…';
- requestAnimationFrame(()=>setTimeout(()=>{
+ let best=null;
+ const current=()=>firstWorker===worker&&firstRequest===requestId&&state===project&&state.objective===objective;
+ function finish(allocation,error){
+  if(!current())return;
+  cancelFirstPlan();
+  if(!allocation&&!best){
+   toast(error||'Süre içinde tam plan bulunamadı.');return;
+  }
   try{
-   if(state.materialMode==='auto'){
-    autoPlanCache=materialAllocator.allocate(data);
-    showAutoPlan(state.objective==='area'?'area':'economic');
-    if(autoPlanCache.economic.plan.unplaced.length)toast(autoPlanCache.economic.plan.unplaced.length+' parça yerleştirilemedi.');
+   if(allocation){
+    autoPlanCache=allocation;
+    showAutoPlan(autoChoice(objective));
+    if(autoPlanCache[autoChoice(objective)].plan.unplaced.length)toast('Süre içinde tam plan bulunamadı.');
    }else{
     autoPlanCache=null;byId('autoPlanChoice').classList.add('hidden');
-    const sol=optimize(data,true,false,state.objective==='area'?'area':'economic'),errors=validateLayout(sol,{kerf:data.kerf,trim:data.trim,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true});
+    const sol=best,errors=validateLayout(sol,{kerf:data.kerf,trim:data.trim,enableMultiplicitySolver:false,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true});
     if(errors.length)throw Error(errors.join(' '));
     showResult(data,sol);
-    if(sol.unplaced.length)toast(sol.unplaced.length+' parça yerleştirilemedi.');
+    if(sol.unplaced.length)toast('Süre içinde tam plan bulunamadı. '+sol.unplaced.length+' parça eksik.');
     startExactWorker(data,sol);
     startConstructiveWorker(data,sol);
+    startAdvancedAfterLegacy(data);
    }
    byId('results').scrollIntoView({behavior:'smooth',block:'start'});
-  }catch(error){console.error(error);toast('Hesaplama hatası: '+error.message)}
-  finally{
-   processing=false;
-   byId('runBtn').textContent='▣  Yerleşimi hesapla';
-   byId('mobileRunBtn').textContent='▣  Yerleşimi hesapla'
-  }
- },15))
+  }catch(e){console.error(e);toast('Hesaplama hatası: '+e.message)}
+ }
+ worker.onmessage=event=>{
+  const r=event.data;
+  if(!current()||r?.requestId!==requestId)return;
+  if(r.type==='first-candidate')best=r.plan;
+  else if(r.type==='first-finished')finish(r.allocation);
+  else if(r.type==='first-error')finish(null,r.message);
+ };
+ worker.onerror=()=>finish(null,'Arka plan hesabı tamamlanmadı.');
+ firstTimer=setTimeout(()=>finish(null),state.materialMode==='auto'?4700:2900);
+ worker.postMessage({type:'first-plan',requestId,objective,data,
+  settings:{mode:state.mode,materialMode:state.materialMode,priceMode:state.priceMode,
+   offcutMinEdgeMm:val(state.offcutMinEdgeMm),offcutMinAreaCm2:val(state.offcutMinAreaCm2)}});
 }
 byId('runBtn').onclick=run;byId('mobileRunBtn').onclick=run;
 byId('productionSafetySwitch').onclick=()=>{
@@ -2360,7 +2525,7 @@ byId('productionSafetySwitch').onclick=()=>{
  syncSettings();changed();run();
 };
 renderRows();syncSettings();showEmpty();renderProjects();
-window.BeythausCut={enterCloudInventory,exitCloudInventory,getLocalFullStocks:()=>localFullStockShadow?convertFullStockUnits(localFullStockShadow,localFullStockUnit,state.unit):JSON.parse(JSON.stringify(state.stocks)),isCloudInventory:()=>cloudInventoryActive,getSelectedRemnantSource:()=>selectedRemnantEditSource,cloudProductionPayload,markCloudProductionComplete,remnantMovements,cleanRemnantEvent,exportCostRecordPdf,getCostRecords:()=>remnantDB.batches.filter(b=>b.productionCompleted).slice().sort((a,b)=>b.createdAt-a.createdAt),getRemnantDB:()=>JSON.parse(JSON.stringify(remnantDB)),filterRemnants,editRemnantRecord,setRemnantDefaultLocation,openRemnantEditor,submitRemnantEditor,inventoryStocksForPlan,registerRemnantProduction,setRemnantStatus,mergeRemnantBackup,normalize,optimize,optimizeBaseline:data=>optimize(data,false),refineUsableOffcuts,offcutMetrics,betterOffcuts,offcutOptimizationDescription,enumerateBoardMultisets,exactGrossAreaRefine,grossWasteProofDescription,exactUniformFeasibility,exactVariableFeasibility,exactRefinePlan,minStockCountLowerBound,certifyStockCount,stockProofDescription,validateLayout,auditCutPlan,auditGuillotineCuts,collectOffcuts,defaultData,getLastAudit:()=>lastAudit,getState:()=>state,setState:o=>{state=sanitize(o);renderRows();syncSettings();save();showEmpty()},run};
+window.BeythausCut={enterCloudInventory,exitCloudInventory,getLocalFullStocks:()=>localFullStockShadow?convertFullStockUnits(localFullStockShadow,localFullStockUnit,state.unit):JSON.parse(JSON.stringify(state.stocks)),isCloudInventory:()=>cloudInventoryActive,getSelectedRemnantSource:()=>selectedRemnantEditSource,cloudProductionPayload,markCloudProductionComplete,remnantMovements,cleanRemnantEvent,exportCostRecordPdf,getCostRecords:()=>remnantDB.batches.filter(b=>b.productionCompleted).slice().sort((a,b)=>b.createdAt-a.createdAt),getRemnantDB:()=>JSON.parse(JSON.stringify(remnantDB)),filterRemnants,editRemnantRecord,setRemnantDefaultLocation,openRemnantEditor,submitRemnantEditor,inventoryStocksForPlan,registerRemnantProduction,setRemnantStatus,mergeRemnantBackup,normalize,optimize,optimizeBaseline:data=>optimize(data,false),refineUsableOffcuts,offcutMetrics,betterOffcuts,offcutOptimizationDescription,enumerateBoardMultisets,exactGrossAreaRefine,grossWasteProofDescription,exactUniformFeasibility,exactVariableFeasibility,exactRefinePlan,minStockCountLowerBound,certifyStockCount,stockProofDescription,validateLayout,auditCutPlan,auditGuillotineCuts,collectOffcuts,defaultData,getLastAudit:()=>lastAudit,getPlanSnapshot:()=>solution?JSON.parse(JSON.stringify({bins:solution.bins,unplaced:solution.unplaced,placedCount:solution.placedCount,partArea:solution.partArea,stockArea:solution.stockArea,cost:solution.cost,unknownCostBins:solution.unknownCostBins})):null,getState:()=>state,setState:o=>{state=sanitize(o);renderRows();syncSettings();save();showEmpty()},run};
 })();
 </script>
 <script src="./vendor/qrcode.min.js"></script>

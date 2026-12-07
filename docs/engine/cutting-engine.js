@@ -74,6 +74,16 @@ else if(stockSelect===0)rank=rankCost+(usableArea-it.l*it.w)*.000001;
 else if(stockSelect===1)rank=Math.ceil(remainingArea/usableArea)*Math.max(rankCost,1)+usableArea*.0000001;
 else if(stockSelect===2)rank=usableArea;
 else rank=(Math.ceil(remainingArea/usableArea)*Math.max(rankCost,1))+(Math.abs(remainingArea-usableArea)*.000001);
+if(cfg.portfolio){
+ const choice=Math.floor(trial/13)%8, fitWaste=1-it.l*it.w/usableArea;
+ if(choice===0)rank=-usableArea;
+ else if(choice===1)rank=(rankCost+1)/(usableArea**0.72);
+ else if(choice===2)rank=(rankCost+1)/usableArea;
+ else if(choice===3)rank=(rankCost+1)/(usableArea**1.24);
+ else if(choice===4)rank=(rankCost+1)*(1+fitWaste*.85);
+ else if(choice===5)rank=rankCost+(usableArea-it.l*it.w)*.0000001;
+ // Keep some legacy ranks; the restart schedule should not remove them.
+}
 choices.push({s,tmp,fit,rank,missingCost})}
 choices.sort((a,b)=>(cfg.objective==='area'||cfg.objective==='minimum'&&stockSelect===0?0:Number(a.missingCost)-Number(b.missingCost))||a.rank-b.rank||a.s.order-b.s.order);if(!choices.length){unplaced.push(it);continue}let c=choices[0];used[c.s.id]=(used[c.s.id]||0)+1;applyFit(c.tmp,it,c.fit,cfg,splitVariant);bins.push(c.tmp)}
 const unknownCostBins=bins.filter(b=>binCost(b.stock,cfg)===null).length,cost=unknownCostBins?null:bins.reduce((sum,b)=>sum+binCost(b.stock,cfg),0),stockArea=bins.reduce((sum,b)=>sum+b.stock.l*b.stock.w,0),partArea=bins.reduce((sum,b)=>sum+b.placed.reduce((a,p)=>a+p.w*p.h,0),0);return{bins,unplaced,cost,unknownCostBins,stockArea,partArea,placedCount:items.length-unplaced.length}}
@@ -111,6 +121,46 @@ if(Math.abs(a.stockArea-b.stockArea)>1e-5)return a.stockArea-b.stockArea;
 if(state.mode==='guillotine'){const sa=salvageAreaForSolution(a),sb=salvageAreaForSolution(b);if(Math.abs(sa-sb)>1e-3)return sb-sa}
 return a.bins.reduce((s,x)=>s+x.free.length,0)-b.bins.reduce((s,x)=>s+x.free.length,0)}
 
+// One physical material group, many cheap packing starts. A whole-project
+// restart throws away compatible improvements from unrelated groups.
+function searchPortfolioGroup(data,initial,objective,{deadline,maxTrials=240,offset=0}={}){
+ if(state.mode!=='guillotine'||!data.parts.length||data.parts.length>170||
+    data.stocks.length>12||!['count','cost','area'].includes(objective))return null;
+ const cfg={mode:'guillotine',kerf:data.kerf,trim:data.trim,m3:data.m3,priceMode:state.priceMode,
+  objective:objective==='count'?'minimum':objective==='cost'?'economic':'area',
+  allowNarrowScrapCuts:data.allowNarrowScrapCuts===true,portfolio:true};
+ const metric=r=>objective==='count'?r.bins.length:objective==='area'?r.stockArea:r.cost??Infinity;
+ let best=initial,largest=initial?offcutMetrics(initial).largestArea:0;
+ for(let t=0;t<maxTrials&&Date.now()<deadline;t++){
+  const trial=offset+t*113;
+  const shuffle=list=>{
+   const random=rand(trial+101),out=list.slice();
+   for(let j=out.length-1;j>0;j--){
+    const i=Math.floor(random()*(j+1));[out[i],out[j]]=[out[j],out[i]];
+   }
+   return out.map((x,order)=>({...x,order}));
+  };
+  const candidate=packAttempt(shuffle(data.parts),shuffle(data.stocks),cfg,trial);
+  if(best&&candidate.unplaced.length>best.unplaced.length)continue;
+  if(best&&candidate.unplaced.length===best.unplaced.length&&metric(candidate)>metric(best)+1e-7)continue;
+  const area=offcutMetrics(candidate).largestArea;
+  if(best&&candidate.unplaced.length===best.unplaced.length&&
+     !(metric(candidate)<metric(best)-1e-7)&&area<=largest+1e-7)continue;
+  // Internal orders are trial-specific. Return original stock rows so a
+  // search preference never leaks as a changed saved stock definition.
+  const original=new Map(data.stocks.map(s=>[s.id,s]));
+  const orders=new Map(data.parts.map(p=>[p.id,p.order]));
+  for(const b of candidate.bins){
+   b.stock=original.get(b.stock.id);
+   for(const p of b.placed)p.order=orders.get(p.id);
+  }
+  for(const p of candidate.unplaced)p.order=orders.get(p.id);
+  if(!auditCutPlan(candidate,data).ok)continue;
+  best=candidate;largest=area;
+ }
+ return best===initial?null:best;
+}
+
 // Bounded second-pass optimization: try to eliminate underused boards without changing the baseline.
 function repackFixedBoards(items,boards,cfg,trial){
  const bins=boards.map(stock=>mkBin(stock,cfg.trim));
@@ -134,6 +184,69 @@ function repackFixedBoards(items,boards,cfg,trial){
   cost:unknownCostBins?null:used.reduce((n,b)=>n+binCost(b.stock,cfg),0),
   stockArea:used.reduce((n,b)=>n+b.stock.l*b.stock.w,0),
   partArea:used.reduce((n,b)=>n+b.placed.reduce((a,p)=>a+p.w*p.h,0),0)};
+}
+
+// Try a bounded neighborhood of real stock multisets around an audited
+// complete group plan. The caller independently validates every improvement.
+function improveStockMix(plan,data,objective,{deadline=Date.now()+250,maxTrials=84}={}){
+ if(state.mode!=='guillotine'||plan.unplaced.length||plan.bins.length<2||
+    data.parts.length>120||data.stocks.length>12||!['count','cost'].includes(objective))return null;
+ const cfg={kerf:data.kerf,trim:data.trim,m3:data.m3,mode:state.mode,priceMode:state.priceMode,
+  allowNarrowScrapCuts:data.allowNarrowScrapCuts===true};
+ const price=s=>binCost(s,cfg);
+ const byId=new Map(data.stocks.map(s=>[s.id,s]));
+ const weight=b=>b.placed.reduce((n,p)=>n+(p.w+cfg.kerf)*(p.h+cfg.kerf),0);
+ const available=s=>Math.max(0,s.l-2*cfg.trim+cfg.kerf)*Math.max(0,s.w-2*cfg.trim+cfg.kerf);
+ const demand=data.parts.reduce((n,p)=>n+(p.l+cfg.kerf)*(p.w+cfg.kerf),0);
+ const score=bs=>objective==='count'?bs.length:bs.reduce((n,s)=>n+(price(s)??Infinity),0);
+ let best=plan,bestScore=score(plan.bins.map(b=>b.stock)),trials=0;
+ if(!Number.isFinite(bestScore))return null;
+ for(let pass=0;pass<2&&trials<maxTrials&&Date.now()<deadline;pass++){
+  const current=best.bins.map(b=>byId.get(b.stock.id));
+  if(current.some(s=>!s))break;
+  const order=best.bins.map((b,i)=>({i,weight:weight(b)})).sort((a,b)=>a.weight-b.weight).map(r=>r.i);
+  const distinct=new Map();
+  function propose(drop,add=[]){
+   if(Date.now()>=deadline)return;
+   const boards=current.filter((_,i)=>!drop.includes(i)).concat(add), value=score(boards);
+   if(value>=bestScore-1e-7||boards.reduce((n,s)=>n+available(s),0)+1e-4<demand)return;
+   const counts=new Map();
+   for(const s of boards){
+    const n=(counts.get(s.id)||0)+1;
+    if(n>s.qty)return;
+    counts.set(s.id,n);
+   }
+   // Preflight fit (including thickness, rotation and strict slivers).
+   const samples=[...counts.keys()].map(id=>mkBin(byId.get(id),cfg.trim));
+   if(data.parts.some(p=>!samples.some(b=>findFit(b,p,0,cfg))))return;
+   const key=JSON.stringify([...counts].sort(([a],[b])=>String(a).localeCompare(String(b))));
+   if(!distinct.has(key))distinct.set(key,{boards,value,
+    slack:boards.reduce((n,s)=>n+available(s),0)-demand});
+  }
+  const stock=data.stocks.filter(s=>s.qty>0&&s.l>2*cfg.trim&&s.w>2*cfg.trim);
+  for(const i of order.slice(0,8)){
+   propose([i]);
+   if(objective==='cost')for(const s of stock)propose([i],[s]);
+  }
+  for(let a=0;a<Math.min(6,order.length);a++)for(let b=a+1;b<Math.min(8,order.length);b++){
+   for(const s of stock)propose([order[a],order[b]],[s]);
+  }
+  const queue=[...distinct.values()].sort((a,b)=>a.value-b.value||b.slack-a.slack).slice(0,16);
+  const previous=best;
+  for(let t=0;t<36&&trials<maxTrials&&Date.now()<deadline;t++){
+   for(const {boards,value} of queue){
+    if(value>=bestScore-1e-7||trials>=maxTrials||Date.now()>=deadline)continue;
+    trials++;
+    const candidate=repackFixedBoards(data.parts,boards,cfg,t);
+    if(!candidate)continue;
+    const actual=score(candidate.bins.map(b=>b.stock));
+    if(actual<bestScore-1e-7&&auditCutPlan(candidate,data).ok){best=candidate;bestScore=actual;}
+   }
+   if(!queue.length||queue.every(x=>x.value>=bestScore-1e-7))break;
+  }
+  if(best===previous)break;
+ }
+ return best===plan?null:best;
 }
 
 // Build a row or column from equal-depth pieces by 0/1 knapsack.
@@ -927,7 +1040,7 @@ function stockProofDescription(proof){
   ', matematiksel alt sınır '+proof.lowerBound+' stok. Daha iyi bir planın varlığı da kanıtlanmış değil.';
 }
 
- return Object.freeze({binCost,mkBin,collectOffcuts,offcutOptimizationDescription,optimize,grossWasteProofDescription,certifyStockCount,stockProofDescription,validateLayout,auditCutPlan,auditGuillotineCuts,minStockCountLowerBound,refineUsableOffcuts,offcutMetrics,betterOffcuts,enumerateBoardMultisets,exactGrossAreaRefine,exactUniformFeasibility,exactVariableFeasibility,exactRefinePlan});
+ return Object.freeze({binCost,mkBin,collectOffcuts,offcutOptimizationDescription,optimize,grossWasteProofDescription,certifyStockCount,stockProofDescription,validateLayout,auditCutPlan,auditGuillotineCuts,minStockCountLowerBound,refineUsableOffcuts,offcutMetrics,betterOffcuts,improveStockMix,searchPortfolioGroup,enumerateBoardMultisets,exactGrossAreaRefine,exactUniformFeasibility,exactVariableFeasibility,exactRefinePlan});
 }
 root.BeythausCutEngine=Object.freeze({contractVersion:CONTRACT_VERSION,createEngine});
 })(typeof window!=='undefined'?window:globalThis);

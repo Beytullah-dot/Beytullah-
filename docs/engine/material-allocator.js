@@ -6,7 +6,7 @@
   if([optimize,audit,offcutMetrics,binCost].some(f=>typeof f!=='function'))throw Error('Allocator dependencies missing');
   const policy=root.BeythausMaterialPolicy;
   if(!policy)throw Error('Material policy missing');
-  function allocate(base,{maxCandidates=48}={}){
+  function allocate(base,{maxCandidates=48,deadline=Infinity}={}){
    const rows=[...new Set(base.parts.map(p=>p.order))],choices=new Map();
    for(const order of rows){
     const p=base.parts.find(x=>x.order===order);
@@ -34,7 +34,9 @@
     }
    }
    enumerate(0);
-   let economic=null,minimum=null,area=null;
+   let economic=null,minimum=null,area=null,tried=0;
+   const largest=entry=>root.BeythausCandidatePool?.largestOffcut(entry.plan,entry.data)??offcutMetrics(entry.plan).usableArea;
+   const compareOffcut=(a,b)=>largest(b)-largest(a);
    const feasible=r=>!!r&&r.plan.unplaced.length===0;
    function compareCost(a,b){
     if(!b)return -1;
@@ -42,26 +44,26 @@
     if(a.plan.unplaced.length!==b.plan.unplaced.length)return a.plan.unplaced.length-b.plan.unplaced.length;
     if(a.plan.unknownCostBins!==b.plan.unknownCostBins)return a.plan.unknownCostBins-b.plan.unknownCostBins;
     if(a.plan.cost!==null&&b.plan.cost!==null&&Math.abs(a.plan.cost-b.plan.cost)>.01)return a.plan.cost-b.plan.cost;
-    if(a.plan.bins.length!==b.plan.bins.length)return a.plan.bins.length-b.plan.bins.length;
-    return offcutMetrics(b.plan).usableArea-offcutMetrics(a.plan).usableArea
+    return compareOffcut(a,b)
    }
    function compareArea(a,b){
     if(!b)return -1;
     if(feasible(a)!==feasible(b))return feasible(a)?-1:1;
     if(a.plan.unplaced.length!==b.plan.unplaced.length)return a.plan.unplaced.length-b.plan.unplaced.length;
     if(Math.abs(a.plan.stockArea-b.plan.stockArea)>1e-5)return a.plan.stockArea-b.plan.stockArea;
-    if(a.plan.bins.length!==b.plan.bins.length)return a.plan.bins.length-b.plan.bins.length;
-    return compareCost(a,b)
+    return compareOffcut(a,b)
    }
    function compareCount(a,b){
     if(!b)return -1;
     if(feasible(a)!==feasible(b))return feasible(a)?-1:1;
     if(a.plan.unplaced.length!==b.plan.unplaced.length)return a.plan.unplaced.length-b.plan.unplaced.length;
     if(a.plan.bins.length!==b.plan.bins.length)return a.plan.bins.length-b.plan.bins.length;
-    return compareCost(a,b)
+    return compareOffcut(a,b)
    }
    const stockSizes=new Set(base.stocks.filter(s=>s.qty>0).map(s=>s.l+'x'+s.w));
    for(const map of assignments){
+    if(tried&&Date.now()>=deadline)break;
+    tried++;
     const data={...base,parts:base.parts.map(p=>({...p,material:map.get(p.order)}))};
     const plan=optimize(data,false,false);
     if(!audit(plan,data).ok)continue;
@@ -69,7 +71,7 @@
     if(compareCost(entry,economic)<0)economic=entry;
     if(compareCount(entry,minimum)<0)minimum=entry;
     if(compareArea(entry,area)<0)area=entry;
-    if(stockSizes.size>1){
+    if(stockSizes.size>1&&Date.now()<deadline){
      const countPlan=optimize(data,false,false,'minimum');
      const countEntry={data,plan:countPlan};
      if(audit(countPlan,data).ok){
@@ -82,6 +84,7 @@
    if(!economic&&!minimum)throw Error('Doğrulanabilir bir otomatik yerleşim bulunamadı.');
    const improve=(entry,objective,compare)=>{
     if(!entry)return null;
+    if(Date.now()>=deadline)return entry;
     const plan=optimize(entry.data,true,false,objective);
     if(!audit(plan,entry.data).ok)return entry;
     const candidate={data:entry.data,plan};
@@ -96,7 +99,7 @@
    if(compareArea(economic,area)<0)area=economic;
    if(compareArea(minimum,area)<0)area=minimum;
    return {economic,minimum,area,
-    candidates:assignments.length,estimatedSpace,proven:false}
+    candidates:tried,estimatedSpace,proven:false}
   }
   return {allocate}
  }
