@@ -31,3 +31,18 @@ node tests/stage2/scarcity/depth-verify.cjs depth.json
 ```
 
 CI iki kümenin girdi kilidini ve fiziksel tanıklarını kontrol eder. Tam zamanlı karşılaştırmalar ayrıca çalıştırılır; rastlantısal CI hız gecikmesi, senaryoyu fiziksel olarak imkânsız saydırmaz.
+
+## 7 Aralık karşılaştırması
+
+[Ölçümler, kaynak kimlikleri ve vaka sonuçları](results-20261207.json).
+
+| Ayrı örneklem | İlk Worker: önce → aday |
+| --- | --- |
+| Geliştirme (6 × 2 amaç) | 0/12 → 2/12 tam. 461207: 140/160 → 160/160 parça, 20 levhada, iki amaçta. |
+| Genel holdout (6 × 2 amaç) | 0/12 → 0/12 tam. Karma ve çeşitliliği yüksek stres sınıfı açık. |
+| Yeni 9/10 yapraklı hedefli kontrol (2 × 2 amaç) | 0/4 → 2/4 tam. 869003: 162/190 → 190/190 parça, 20 levhada. Diğer proje eksik. |
+| 6/7 yapraklı kontrol (2 × 2 amaç) | 4/4 → 4/4 tam; levha/maliyet aynı. |
+
+Tam adaylarda iki denetim geçti ve referansa aykırı kanıt yok. Dar geliştirme: en az 96 fiziksel parçalı, en fazla 24 ölçü/özellik sınıfı olan bir malzeme grubunda desen derinliği 8 yerine 10'a kadar denenir; süre, durum ve birleşim bütçeleri sabit. Genel kıt stok başarı iddiası yok. 461207 ve 869003 için 20 levha ve 35.050 sentetik maliyet eşit bağımsız alt/üst sınırla doğrulandı.
+
+869003'ün fiziksel tanığını doğrudan kanıt Worker'ına vermek, eski genişletilmiş alan hesabında 20 levha/35.050 yerine 21/35.395 alt sınırını yeniden üretti. 3,2 mm kerfte parçaların toplamı ile aynı alanın levha başına toplamı arasında yaklaşık 0,00000021 mm² kayan nokta farkı oluşuyordu. Ortak güvenli tamsayı ızgarası bu farkı kaldırır. Desteklenmeyen hassasiyet veya taşmada bu isteğe bağlı sıkı sınır atlanır; çelişkili sınır sonuç olarak dönmez.
