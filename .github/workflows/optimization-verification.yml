@@ -124,6 +124,10 @@ jobs:
           node tests/stage2/small-recovery.cjs
           node tests/stage2/first-plan-worker.cjs
           node tests/stage2/dual-feasible-cover.cjs
+      - name: Verify frozen 20–25 board tight-stock inputs and independent witnesses
+        run: |
+          node tests/stage2/scarcity/run.cjs --check-fixtures
+          node tests/stage2/scarcity/depth-verify.cjs --check-fixtures
       - name: Verify optimizer and proof claims
         run: node tests/optimization-regression.cjs --json optimization-report.json
       - name: Publish test report

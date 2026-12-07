@@ -146,18 +146,33 @@
       p.l<=0||p.w<=0))
    return invalid;
   if(options.maxMs===0)return {...invalid,status:'unknown-limit'};
+  if(stocks.some(s=>!Number.isFinite(s.l)||!Number.isFinite(s.w)))return invalid;
+  // Equal decimal areas can differ in floating point depending on whether
+  // they were summed by leaf or by stock. One lost equality can force a
+  // spurious extra stock row in the integer cover. Use an exact common grid
+  // and skip this optional bound if the grid or safe integer range is exceeded.
+  const precision={...invalid,status:'unsupported-precision'};
+  const dimensions=[trim,kerf,...parts.flatMap(p=>[p.l,p.w]),...stocks.flatMap(s=>[s.l,s.w])];
+  const limit=Number.MAX_SAFE_INTEGER;
+  const fits=(v,scale)=>{
+   const n=Math.round(v*scale);
+   return Math.abs(n)<=Math.floor(limit/4)&&n/scale===v;
+  };
+  const scale=[1,10,100,1000].find(f=>dimensions.every(v=>fits(v,f)));
+  if(!scale)return precision;
+  const grid=x=>Math.round(x*scale),k=grid(kerf),t=grid(trim);
   let demand=0;
   for(const p of parts){
-   demand+=(p.l+kerf)*(p.w+kerf);
-   if(!Number.isFinite(demand))return invalid;
+   demand+=(grid(p.l)+k)*(grid(p.w)+k);
+   if(!Number.isSafeInteger(demand)||demand>Math.floor(limit/2))return precision;
   }
   const types=[];
   for(const s of stocks){
-   if(!Number.isFinite(s.l)||!Number.isFinite(s.w))
-    return invalid;
-   const W=s.l-2*trim,H=s.w-2*trim;
-   const usable=W>0&&H>0?(W+kerf)*(H+kerf):0;
-   if(!Number.isFinite(usable)||usable<0)return invalid;
+   const W=grid(s.l)-2*t,H=grid(s.w)-2*t;
+   const usable=W>0&&H>0?(W+k)*(H+k):0;
+   // cover() caps every state to demand and each row at ceil(demand/usable).
+   // The largest uncapped exact addition is at most 2*demand+usable.
+   if(!Number.isSafeInteger(usable)||usable>limit-2*demand)return precision;
    types.push({...s,_proofCapacity:usable});
   }
   return {...cover(types,demand,{...options,trim}),
@@ -372,7 +387,7 @@
   // If this inequality ever fails, input grouping or pricing is inconsistent;
   // do not turn an impossible stronger lower bound into a false proof.
   if(incumbent+tolerance<totalBound)
-   return {...base,status:'inconsistent-bound',lowerBound:totalBound};
+   return {...base,status:'inconsistent-bound'};
   const proven=incumbent<=totalBound+tolerance;
   const gap=Math.max(0,incumbent-totalBound);
   return {...base,proven,lowerBound:totalBound,

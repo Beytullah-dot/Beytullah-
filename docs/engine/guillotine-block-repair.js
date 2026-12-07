@@ -555,7 +555,11 @@
    };
    for(const node of leafs)remember(node);
    const minArea=Math.min(...leafs.map(l=>l.w*l.h));
-   const maxDepth=Math.min(8,Math.floor(W*H/minArea));
+   // Deep physical patterns pay off only for large, highly repeated
+   // demand. Reuse the existing state/time budgets, never infer infeasibility.
+   const depthCap=items.length>=96&&classes.length<=24&&
+    items.length>=4*classes.length?10:8;
+   const maxDepth=Math.min(depthCap,Math.floor(W*H/minArea));
    let stopped=false;
    for(let n=2;n<=maxDepth&&!stopped&&Date.now()<deadline;n++){
     const next=[],seen=new Set(),cap=9000;

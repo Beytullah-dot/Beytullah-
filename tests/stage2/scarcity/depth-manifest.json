@@ -1,0 +1,54 @@
+[
+  {
+    "args": [
+      869003,
+      "targeted-check",
+      "single",
+      20,
+      3.2,
+      5,
+      "repeat",
+      "deep"
+    ],
+    "digest": "9e181281459673dfe28d85969946c2fed26ea6c990d14b3f193c720b58029d9d"
+  },
+  {
+    "args": [
+      869021,
+      "targeted-check",
+      "single",
+      23,
+      4,
+      10,
+      "repeat",
+      "deep"
+    ],
+    "digest": "639511dc233ece34c7b48fd08258b23d805ff2aa1e7321d6d5111bc59651d103"
+  },
+  {
+    "args": [
+      869027,
+      "targeted-control",
+      "single",
+      22,
+      3,
+      10,
+      "repeat",
+      "control"
+    ],
+    "digest": "32f660f7ef19228a30a59ecba2e40187a2c2af1475981da87ee98da395e8a96e"
+  },
+  {
+    "args": [
+      869033,
+      "targeted-control",
+      "single",
+      25,
+      3.2,
+      5,
+      "repeat",
+      "control"
+    ],
+    "digest": "d37c5367238d1b828dddccf5abade45d94029fd6ca89032f94347c404323c807"
+  }
+]
