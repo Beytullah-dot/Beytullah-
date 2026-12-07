@@ -9,7 +9,7 @@ Erken/geç prototipleri canlı motorla karıştırma. Aşağıdaki dosya adları
 | Deney | Kanıt ve çıkarım |
 |---|---|
 | 01 | Dokuz kurulu, tam doluluk örneğinde açgözlü yerleştirme, geri açma ve alttan yukarı bloklar. Alan sınırı ve yapıcı tanık biliniyor; temsili örneklem değil. |
-| 02 | Tam genişlik şeritleri S: denediği 25 işi optimum çözdü; ortak portföy 30/30 tam, 26/30 optimum. S yalnız kendi erişebildiği aday ailesini temsil eder. |
+| 02 | Tam genişlik şeritleri S: 30 işte 25 tam plan, bu 25 plan optimum; ortak portföy 30/30 tam, 26/30 optimum. S yalnız kendi erişebildiği aday ailesini temsil eder. |
 | 03 | Tür yoğunluğu ve yön için eşli deneyler, iç içe blok, artık işi yeniden açma ve fiziksel sınırı bozmayan sanal bölme. Aynı geometriyi değiştiren eşli vakalar bağımsız atölye işleri değildir. |
 | 04 | Tam doluluğa hedefli iki çocuklu bölme; pozitif fireli genel durumda başarısız deneme imkânsızlık değil. |
 | 05 | Sınırlı levha yeniden paketleme ve küresel stok adayı değişimi. Bir MDF grubunda 5→4; birden çok yöntem bu aynı örneği buldu. Küçük yeniden açma penceresi her işe yetmez. |
