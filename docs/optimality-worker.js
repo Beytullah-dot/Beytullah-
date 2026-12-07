@@ -9,7 +9,7 @@ self.onmessage=event=>{
  const job=event.data||{};
  if(job.type!=='certify')return;
  try{
-  const options={auditOK:true,maxStates:120000,maxMs:2500,
+  const options={auditOK:true,maxStates:120000,maxMs:2200,
    allowMaterialAssignment:!!job.allowMaterialAssignment,
    priceMode:job.priceMode,m3:job.m3};
   const area=self.BeythausOptimalityCertificate.certify(job.plan,job.data,
@@ -22,7 +22,7 @@ self.onmessage=event=>{
   if(!job.allowMaterialAssignment&&job.plan.unplaced.length===0&&
      job.plan.placedCount===job.data.parts.length){
    const dual=self.BeythausDualFeasibleCover.solve({...job.data,m3:job.m3},
-    {priceMode:job.priceMode,maxMs:600});
+    {priceMode:job.priceMode,maxMs:1400});
    function strengthen(old,objective,value){
     const lower=dual[objective];
     if(dual.status!=='optimal-relaxation'||old.proven||!Number.isFinite(lower)||

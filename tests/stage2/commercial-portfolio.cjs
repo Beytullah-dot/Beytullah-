@@ -31,8 +31,11 @@ if(process.argv[2]==='worker'){
  let proof,proofError;
  if(last){
   const c=L.loadWorker('optimality-worker.js');
+  const started=performance.now();
   c.onmessage({data:{type:'certify',requestId:1,plan:last,data,priceMode:'panel'}});
-  if(c.result?.type==='certificate'){
+  const elapsed=performance.now()-started;
+  if(elapsed>8500)proofError='Proof exceeded display budget';
+  else if(c.result?.type==='certificate'){
    proof={...P.outcome(last,objective,c.result[objective]),certificate:c.result[objective]};
   }else proofError=c.result?.message??'Missing certificate response';
  }
@@ -47,7 +50,7 @@ const seeds=data.instances.filter(x=>x.split===split).slice(0,Number(process.env
 const context=vm.createContext({});
 for(const file of ['material-policy.js','dual-feasible-cover.js'])
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../../docs/engine',file),'utf8'),context);
-const dualFor=new Map(seeds.map(instance=>[instance.seed,context.BeythausDualFeasibleCover.solve(instance.data,{maxMs:1000})]));
+const dualFor=new Map(seeds.map(instance=>[instance.seed,context.BeythausDualFeasibleCover.solve(instance.data,{maxMs:1400})]));
 const rows=[];
 function verifyReference(data,plan,seed){
  const verified=R.score(data,plan);

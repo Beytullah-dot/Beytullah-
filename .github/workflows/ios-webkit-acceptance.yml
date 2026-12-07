@@ -47,6 +47,7 @@ jobs:
           node tests/stage1/closure/browser-pdf.cjs
           node tests/stage2/browser-matrix.cjs
           node tests/stage2/first-plan-browser.cjs
+          node tests/stage2/offline-first-plan.cjs
 
       - name: Stage 1 screen and production PDF evidence
         if: always()

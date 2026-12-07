@@ -76,27 +76,31 @@ self.onmessage=event=>{
   }
   const sequence=cfg.mode==='guillotine'?[selected,...Object.keys(objectives).filter(x=>x!==selected)]:[selected];
   offer(engine.optimize(data,false,false,objectives[selected]),selected);
-  for(let i=0;i<sequence.length;i++){
-   if(Date.now()-started>=2200)break;
-   const target=sequence[i];
-   offer(engine.optimize(data,i===0&&(!mixed||!pool.get(selected)?.complete),false,objectives[target]),target);
-  }
-  if(mixed&&data.parts.length>=24&&['count','cost'].includes(selected)){
-   const hardEnd=started+2400;
-   let changed=false,remaining=groups.size;
+  if(mixed&&data.parts.length>=24&&pool.get(selected)?.complete){
+   // Leave room for the final transfer through the live 2.9 s timeout.
+   const hardEnd=started+2320;
+   let remaining=groups.size,changed=false;
    for(const [key,input] of groups){
-    const groupPool=perGroup.get(key);
-    const incumbent=groupPool.get(selected);
-    const now=Date.now(),budget=Math.min(160,Math.floor((hardEnd-now)/remaining--));
+    const groupPool=perGroup.get(key),incumbent=groupPool.get(selected);
+    const now=Date.now(),budget=Math.floor((hardEnd-now)/remaining--);
     if(!incumbent?.complete||budget<30)continue;
-    const candidate=engine.improveStockMix(incumbent.plan,input,selected,{deadline:now+budget,maxTrials:64});
-    if(candidate&&groupPool.offer(candidate,input,'stock-mix')&&groupPool.get(selected)?.plan===candidate)
-     changed=true;
+    const candidate=engine.searchPortfolioGroup(input,incumbent.plan,selected,
+     {deadline:now+Math.floor(budget*.75),maxTrials:420});
+    if(candidate&&groupPool.offer(candidate,input,'group-portfolio')&&groupPool.get(selected)?.plan===candidate)changed=true;
+    const repair=engine.improveStockMix(groupPool.get(selected).plan,input,selected,
+     {deadline:now+budget,maxTrials:64});
+    if(repair&&groupPool.offer(repair,input,'stock-mix')&&groupPool.get(selected)?.plan===repair)changed=true;
    }
    if(changed){
     const bestGroups=[...perGroup.values()].map(p=>p.get(selected));
     if(bestGroups.every(x=>x?.complete))
-     offer(aggregate(bestGroups.flatMap(x=>x.plan.bins)),'stock-mix');
+     offer(aggregate(bestGroups.flatMap(x=>x.plan.bins)),'group-portfolio');
+   }
+  }else{
+   for(let i=0;i<sequence.length;i++){
+    if(Date.now()-started>=2200)break;
+    const target=sequence[i];
+    offer(engine.optimize(data,i===0,false,objectives[target]),target);
    }
   }
   if(cfg.mode==='guillotine'&&groups.size===1&&data.parts.length>=9&&
@@ -108,7 +112,7 @@ self.onmessage=event=>{
     if(advanced.plan)offer(advanced.plan,'stock-multiplicity');
    }
   }
-  if(mixed&&data.parts.length>=24){
+  if(mixed&&data.parts.length>=24&&!pool.get(selected)?.complete){
    // Perturb only iteration order; retain every original part and stock
    // identity. The chosen plan is still checked against the full input.
    for(let trial=0;trial<4&&Date.now()-started<2050;trial++){
