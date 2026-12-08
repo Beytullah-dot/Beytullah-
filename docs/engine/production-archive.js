@@ -42,9 +42,13 @@
   for(let i=0;i<snap.bins.length;i++){
    const bin=snap.bins[i],s=bin.stock;
    if(!(s?.l>0&&s?.w>0))throw Error('Arşiv stok ölçüsü eksik');
-   content.push({text:'STOK '+(i+1)+' · '+(s.material||bin.material||'Malzeme'),style:'section',margin:[0,18,0,4]});
-   content.push({text:number(s.l)+' × '+number(s.w)+' × '+number(s.t)+' mm'+(s.isRemnant?' · Önceki üretim artığı':''),style:'muted'});
-   content.push({svg:cutSvg(bin),margin:[0,10,0,10]});
+   // A board label without its drawing is ambiguous on a printed page.
+   // The drawing is size-limited; long parts/cut tables may still paginate.
+   content.push({unbreakable:true,stack:[
+    {text:'STOK '+(i+1)+' · '+(s.material||bin.material||'Malzeme'),style:'section',margin:[0,18,0,4]},
+    {text:number(s.l)+' × '+number(s.w)+' × '+number(s.t)+' mm'+(s.isRemnant?' · Önceki üretim artığı':''),style:'muted'},
+    {svg:cutSvg(bin),margin:[0,10,0,10]}
+   ]});
    content.push({text:'PARÇALAR',style:'subsection'});
    content.push({table:{headerRows:1,widths:['*',85,85,55],body:[
     ['Etiket','Ölçü (mm)','Konum (mm)','Döndü mü?'],
