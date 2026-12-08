@@ -24,10 +24,54 @@
     if(!opts.length)throw Error('Parça '+p.label+' için izin verilen uygun stok yok.');
     choices.set(order,opts)
    }
-   const assignments=[],allocation=new Map(),estimatedSpace=rows.reduce((n,k)=>Math.min(1e12,n*choices.get(k).length),1);
+   const assignments=[],allocation=new Map(),seen=new Set();
+   const estimatedSpace=rows.reduce((n,k)=>Math.min(1e12,n*choices.get(k).length),1);
+   const offer=map=>{
+    const signature=JSON.stringify(rows.map(order=>map.get(order)));
+    if(seen.has(signature)||assignments.length>=maxCandidates)return;
+    seen.add(signature);assignments.push(new Map(map));
+   };
+   // A geometry-blind capacity score is only a search hint. The candidate
+   // still goes through the same optimizer and two physical audits.
+   const demand=new Map(),capacity=new Map();
+   const add=(map,key,n)=>map.set(key,(map.get(key)||0)+n);
+   for(const p of base.parts)add(demand,p.order,p.l*p.w);
+   for(const s of base.stocks)if(s.qty>0)add(capacity,s.material,s.qty*
+    Math.max(0,s.l-2*base.trim)*Math.max(0,s.w-2*base.trim));
+   const cheapestLoad=new Map();
+   for(const order of rows)add(cheapestLoad,choices.get(order)[0],demand.get(order));
+   const overload=[...cheapestLoad].some(([key,value])=>value>(capacity.get(key)||0)*(1+1e-9));
+   if(estimatedSpace>1&&overload){
+    // Allocate inflexible and large rows first. Try four deliberate
+    // starts before the old price-ordered enumeration, not instead of it.
+    for(let variant=0;variant<4&&Date.now()<deadline;variant++){
+     const ordered=rows.slice().sort((a,b)=>choices.get(a).length-choices.get(b).length||
+      (variant===2?demand.get(a)-demand.get(b):demand.get(b)-demand.get(a))||
+      (variant===3?b-a:a-b));
+     const assigned=new Map(),used=new Map();
+     for(const order of ordered){
+      const options=choices.get(order);
+      const rank=(key,index)=>{
+       const cap=capacity.get(key)||1,remaining=cap-(used.get(key)||0)-demand.get(order);
+       // Exceeding area is not an allowed reason to drop a material or
+       // declare infeasibility. Penalize it only while ordering starts.
+       return Math.max(0,-remaining/cap)*1000+
+        (variant===1?Math.abs(remaining)/cap:1-remaining/cap)+
+        (variant===3?.15*index:0);
+      };
+      let key=options[0],value=rank(key,0);
+      for(let i=1;i<options.length;i++){
+       const score=rank(options[i],i);
+       if(score<value){key=options[i];value=score}
+      }
+      assigned.set(order,key);add(used,key,demand.get(order));
+     }
+     offer(assigned);
+    }
+   }
    function enumerate(index){
     if(assignments.length>=maxCandidates)return;
-    if(index===rows.length){assignments.push(new Map(allocation));return}
+    if(index===rows.length){offer(allocation);return}
     for(const key of choices.get(rows[index])){
      allocation.set(rows[index],key);enumerate(index+1);
      if(assignments.length>=maxCandidates)break
