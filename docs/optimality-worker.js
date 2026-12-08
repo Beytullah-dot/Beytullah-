@@ -4,11 +4,13 @@
  */
 'use strict';
 importScripts('./engine/material-policy.js','./engine/fullspan-strip-exact.js',
- './engine/optimality-certificate.js','./engine/dual-feasible-cover.js');
+ './engine/optimality-certificate.js','./engine/dual-feasible-cover.js',
+ './engine/single-board-shape-bound.js');
 self.onmessage=event=>{
  const job=event.data||{};
  if(job.type!=='certify')return;
  try{
+  const started=Date.now();
   const options={auditOK:true,maxStates:120000,maxMs:2200,
    allowMaterialAssignment:!!job.allowMaterialAssignment,
    priceMode:job.priceMode,m3:job.m3};
@@ -34,6 +36,12 @@ self.onmessage=event=>{
    count=strengthen(count,'count',job.plan.bins.length);
    cost=strengthen(cost,'cost',job.plan.cost);
   }
+  // Run the optional shape bound after existing proofs; never replace a
+  // completed result with UNKNOWN or let this experiment consume its budget.
+  try{
+   ({count,cost}=self.BeythausSingleBoardShapeBound.strengthen(job.data,count,cost,
+    options,self.BeythausMaterialPolicy.stockPrice,8000-(Date.now()-started)));
+  }catch(_optionalError){/* preserve the already computed certificates */}
   self.postMessage({type:'certificate',requestId:job.requestId,area,cost,count});
  }catch(error){
   self.postMessage({type:'error',requestId:job.requestId,
