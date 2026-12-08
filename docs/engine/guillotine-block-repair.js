@@ -506,6 +506,49 @@
  // SHAPES (not planted piece IDs), then instantiates each leaf from live demand.
  // This shares repeated shapes across boards without an N-based user limit.
  // Local pattern depth/state/time caps imply UNKNOWN, never infeasibility.
+ // Find one complete multiset of already constructed physical patterns.
+ // A budget miss has no infeasibility or optimality meaning.
+ function boundedPatternSelection(patterns,classes,stocks,deadline){
+  if(!patterns.length||patterns.length>700||classes.length>72||
+     classes.reduce((n,c)=>n+c.pieces.length,0)>180)return null;
+  const ids=new Map(stocks.map((s,i)=>[s.id,i])),byClass=classes.map(()=>[]);
+  const remaining=classes.map(c=>c.pieces.length),qty=stocks.map(s=>s.qty),path=[];
+  const records=patterns.map(p=>{
+   const counts=new Map();
+   for(const j of p.slots)counts.set(j,(counts.get(j)||0)+1);
+   return {p,stock:ids.get(p.stock.id),counts:[...counts]};
+  }).sort((a,b)=>b.p.occupancy-a.p.occupancy||b.p.count-a.p.count);
+  for(const r of records)for(const [j] of r.counts)byClass[j].push(r);
+  const dead=new Set();
+  let nodes=0,checks=0,stopped=false;
+  function visit(left){
+   if(!left)return true;
+   if(++nodes>3500||path.length>=48||Date.now()>=deadline){stopped=true;return false}
+   const signature=remaining.join(',')+'|'+qty.join(',');
+   if(dead.has(signature))return false;
+   let choices=null;
+   for(let i=0;i<remaining.length;i++){
+    if(!remaining[i])continue;
+    const eligible=[];
+    for(const r of byClass[i]){
+     if(++checks>220000||checks%128===0&&Date.now()>=deadline){stopped=true;return false}
+     if(qty[r.stock]>0&&r.counts.every(([j,n])=>remaining[j]>=n))eligible.push(r);
+     if(choices&&eligible.length>=choices.length)break;
+    }
+    if(!eligible.length){dead.add(signature);return false}
+    if(!choices||eligible.length<choices.length)choices=eligible;
+   }
+   for(const r of choices||[]){
+    qty[r.stock]--;for(const [j,n] of r.counts)remaining[j]-=n;path.push(r.p);
+    if(visit(left-r.p.count))return true;
+    path.pop();qty[r.stock]++;for(const [j,n] of r.counts)remaining[j]+=n;
+    if(stopped)return false;
+   }
+   dead.add(signature);return false;
+  }
+  return visit(remaining.reduce((sum,n)=>sum+n,0))?path:null;
+ }
+
  function stockShapeCover(items,stocks,cfg,deadline,binCost,auditCutPlan,compare,baseline){
   if(Date.now()>=deadline||!items.length)return null;
   const classes=[],lookup=new Map();
@@ -519,6 +562,14 @@
   }
   const key=v=>Math.round(v*1e5);
   const patterns=[];
+  const demand=items.reduce((a,p)=>a+p.l*p.w,0);
+  const capacity=stocks.reduce((a,s)=>a+Math.max(0,s.qty)*
+   Math.max(0,s.l-2*cfg.trim)*Math.max(0,s.w-2*cfg.trim),0);
+  // Keep the wider candidate shortlist for near-saturated stock only.
+  // These remain actual full-edge crops, independently audited below.
+  const dense=items.length<=180&&classes.length<=72&&
+   capacity>0&&demand>=capacity*.9;
+  const cropFraction=dense?.05:.025;
   let checks=0;
   for(const stock of stocks){
    if(Date.now()>=deadline)break;
@@ -546,10 +597,11 @@
    const remember=node=>{
     const dw=W-node.w,dh=H-node.h,k=cfg.kerf;
     if(dw< -EPS||dh< -EPS||
-       dw>Math.max(24,W*.025)||dh>Math.max(24,H*.025)||
+       dw>Math.max(24,W*cropFraction)||dh>Math.max(24,H*cropFraction)||
        dw>EPS&&dw<k-EPS||dh>EPS&&dh<k-EPS)return;
     found.push({node,stock,slots:node.slots,count:node.count,
      exact:dw<=EPS&&dh<=EPS,
+     standard:!dense||(dw<=Math.max(24,W*.025)&&dh<=Math.max(24,H*.025)),
      occupancy:node.slots.reduce((s,i)=>s+
       classes[i].sample.l*classes[i].sample.w,0)/(W*H)})
    };
@@ -614,15 +666,26 @@
   if(!patterns.length)return null;
   // Only a complete disjoint multiset of input pieces may displace baseline.
   // Try several deterministic policies for ties between stock dimensions.
-  const priorities=[0,1,2];
-  for(const variant of priorities){
-   if(Date.now()>=deadline)break;
+  function patternBin(pattern,available){
+   const instantiate=node=>node.leaf?{...node,piece:available[node.shape].pop()}:
+    {...node,a:instantiate(node.a),b:instantiate(node.b)};
+   return makeRootBlock(pattern.stock,instantiate(pattern.node),cfg);
+  }
+  function selectedCandidate(bins){
+   const candidate=expand({bins,unplaced:[]},items,cfg);
+   candidate.stockArea=candidate.bins.reduce((s,b)=>s+b.stock.l*b.stock.w,0);
+   candidate.unknownCostBins=candidate.bins.filter(b=>binCost(b.stock,cfg)===null).length;
+   candidate.cost=candidate.unknownCostBins?null:candidate.bins.reduce((s,b)=>s+binCost(b.stock,cfg),0);
+   if(candidate.placedCount!==items.length||compare(candidate,baseline,cfg.objective)>=0)return null;
+   return auditCutPlan(candidate,{parts:items,stocks,kerf:cfg.kerf,trim:cfg.trim}).ok?candidate:null;
+  }
+  function chooseGreedy(catalog,variant){
    const available=classes.map(c=>c.pieces.slice().reverse());
    const usage=new Map(),bins=[];
    let remaining=items.length;
    while(remaining&&Date.now()<deadline){
     let best=null,score=-Infinity;
-    for(const p of patterns){
+    for(const p of catalog){
      if((usage.get(p.stock.id)||0)>=p.stock.qty)continue;
      const counts=new Map();
      for(const i of p.slots)counts.set(i,(counts.get(i)||0)+1);
@@ -637,32 +700,30 @@
      if(rank>score+EPS){best=p;score=rank}
     }
     if(!best)break;
-    const instantiated=node=>{
-     if(node.leaf){
-      const piece=available[node.shape].pop();
-      return {...node,piece}
-     }
-     return {...node,a:instantiated(node.a),b:instantiated(node.b)}
-    };
-    const rootNode=instantiated(best.node);
-    const bin=makeRootBlock(best.stock,rootNode,cfg);
+    const bin=patternBin(best,available);
     if(!bin)break;
     bins.push(bin);
     usage.set(best.stock.id,(usage.get(best.stock.id)||0)+1);
     remaining-=best.count
    }
-   if(remaining)continue;
-   const candidate=expand({bins,unplaced:[]},items,cfg);
-   candidate.stockArea=candidate.bins.reduce((s,b)=>s+b.stock.l*b.stock.w,0);
-   candidate.unknownCostBins=candidate.bins.filter(b=>
-    binCost(b.stock,cfg)===null).length;
-   candidate.cost=candidate.unknownCostBins?null:
-    candidate.bins.reduce((s,b)=>s+binCost(b.stock,cfg),0);
-   if(candidate.placedCount!==items.length||
-      compare(candidate,baseline,cfg.objective)>=0)continue;
-   const audited=auditCutPlan(candidate,{
-    parts:items,stocks,kerf:cfg.kerf,trim:cfg.trim});
-   if(audited.ok)return candidate
+   return remaining?null:selectedCandidate(bins);
+  }
+  // Try the previous catalog first. The wider shortlist may never replace
+  // a physical completion the existing policies already found.
+  const standard=dense?patterns.filter(p=>p.standard):patterns;
+  const catalogs=standard.length<patterns.length?[standard,patterns]:[standard];
+  for(const catalog of catalogs)for(const variant of [0,1,2]){
+   if(!catalog.length||Date.now()>=deadline)break;
+   const candidate=chooseGreedy(catalog,variant);
+   if(candidate)return candidate;
+  }
+  if(dense&&Date.now()<deadline){
+   const selected=boundedPatternSelection(patterns,classes,stocks,deadline);
+   if(selected){
+    const available=classes.map(c=>c.pieces.slice().reverse());
+    const bins=selected.map(p=>patternBin(p,available));
+    if(bins.every(Boolean))return selectedCandidate(bins);
+   }
   }
   return null
  }

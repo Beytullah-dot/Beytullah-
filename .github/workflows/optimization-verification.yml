@@ -128,6 +128,7 @@ jobs:
         run: |
           node tests/stage2/scarcity/run.cjs --check-fixtures
           node tests/stage2/scarcity/depth-verify.cjs --check-fixtures
+          node tests/stage2/scarcity/mixed-cover.cjs
       - name: Verify optimizer and proof claims
         run: node tests/optimization-regression.cjs --json optimization-report.json
       - name: Publish test report
