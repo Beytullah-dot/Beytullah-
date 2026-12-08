@@ -70,3 +70,11 @@ jobs:
           node tests/cloud-real-engine-payload.cjs > /tmp/beythaus-engine-physical-compat.sql
           docker exec -i beythaus-ci-postgres psql -U postgres -v ON_ERROR_STOP=1 < /tmp/beythaus-engine-physical-compat.sql
           node tests/cloud-production-race.cjs
+          # Separate disposable database starts without the new guard.
+          docker exec beythaus-ci-postgres createdb -U postgres beythaus_guard_rehearsal
+          for sql in tests/cloud-db-bootstrap.sql supabase/migrations/20261118_000001_cloud_inventory.sql supabase/migrations/20261119_000002_full_stock_production.sql; do
+            docker exec -i beythaus-ci-postgres psql -U postgres -d beythaus_guard_rehearsal -v ON_ERROR_STOP=1 < "$sql"
+          done
+          docker cp supabase/migrations/20261122_000003_server_physical_cut_guard.sql beythaus-ci-postgres:/tmp/guard-rehearsal.sql
+          docker exec -i beythaus-ci-postgres psql -U postgres -d beythaus_guard_rehearsal -v ON_ERROR_STOP=1 -v guard_sql=/tmp/guard-rehearsal.sql < tests/cloud-guard-rollout.sql
+          node tests/cloud-guard-lock.cjs
