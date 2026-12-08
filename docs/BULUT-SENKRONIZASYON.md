@@ -111,4 +111,10 @@ Depoda üç katmanlı test yaklaşımı bulunmaktadır:
 - Cihaz çevrimdışıyken üretim kaydı **sunucuya iletilemez**. Yerel çevrimdışı çalışma ile bulut stokları aynı fiziksel miktarları temsil etmiyormuş gibi ele alınmalıdır.
 - Yerel envanter \`localStorage\`, bulut oturumu \`sessionStorage\` üzerinde tutulur; ortak sunucu stokları PostgreSQL'de saklanır. Başka bir cihazın QR koduyla stok açabilmesi için kendi Supabase hesabıyla **aynı atölyeye giriş yapmış olması** gerekir.
 
+### Üretim onayının yanıtı kesilirse
+
+- Aynı sekmede, hesap ve atölyeye ayrılmış geçici bir kayıt işlem kimliğini ve gönderilen onayı sayfa yenilemesinde korur. Yeni üretim gönderimi, önceki kayıt doğrulanana kadar engellenir.
+- **Hesap → Stokları eşitle** kayıt bulunursa işlemi ikinci kez göndermeden tamamlar. Sonuç hâlâ doğrulanamıyorsa **Bekleyen üretim kaydını tekrar gönder** yalnız açık onayla aynı kimliği ve aynı içeriği gönderir. PostgreSQL aynı işlemi tekrar yazmaz.
+- Kurtarma başka sekmeye/cihaza taşınmaz. Sonuç belirsizken sekmeyi kapatma veya başka cihazdan aynı üretimi yeniden onaylama. Stok eşitlemesiyle ortak arşivi kontrol et.
+
 Referanslar: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Database Functions](https://supabase.com/docs/guides/database/functions), [Auth Sessions](https://supabase.com/docs/guides/auth/sessions).

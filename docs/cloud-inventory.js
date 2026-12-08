@@ -45,6 +45,10 @@ cloudRoleDisplay.id='cloudRoleDisplay';cloudRoleDisplay.className='bh-role-displ
 cloudRoleDisplay.textContent='Atölye rolü: —';
 workspaceArea.querySelector('.cloud-subheading').after(cloudRoleDisplay);
 root.querySelector('#cloudInviteBtn').textContent='Kullanıcı katılım kodu oluştur (yönetici)';
+const recoveryActions=document.createElement('div');
+recoveryActions.className='cloud-buttons cloud-hidden';
+recoveryActions.innerHTML='<button id="cloudRetryProductionBtn" class="btn" type="button">Bekleyen üretim kaydını tekrar gönder</button>';
+root.querySelector('#cloudLeaveBtn').parentElement?.after(recoveryActions);
 const inviteLabel=root.querySelector('label[for="cloudInviteCode"]');
 if(inviteLabel)inviteLabel.textContent='Kullanıcı katılım kodu';
 
@@ -59,6 +63,33 @@ const uuid=()=>window.crypto?.randomUUID?.();
 const DEFAULT_CLOUD_CONFIG={url:"https://pdqgpupdqgrxejvjpdzs.supabase.co",key:"sb_publishable_g9p81j1QltETxGBQmhHTxA_VLktGLm_"};
 let config={...DEFAULT_CLOUD_CONFIG,...(read(localStorage,KEY)||{})},session=read(storage,SESSION),
  workspace='',active=false,busy=false,poll=null,syncing=false,fingerprint='', memberWorkspaces=[],remoteFullStocks=[];
+let sendingProduction=false;
+const actorId=auth=>{
+ if(auth?.userId||auth?.user?.id)return String(auth.userId||auth.user.id);
+ try{return String(JSON.parse(atob(String(auth.access_token).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub||'')}catch{return ''}
+};
+function productionJournalKey(){
+ const actor=actorId(session);
+ return workspace&&actor?'beythaus-cloud-pending-production-v1:'+JSON.stringify([config.url,actor,workspace]):'';
+}
+function pendingProduction(key=productionJournalKey()){
+ if(!key)return null;
+ // Do not hide a storage error: starting a new request without reading
+ // the journal could repeat a physical production.
+ const raw=storage.getItem(key);
+ if(raw===null)return null;
+ const plan=JSON.parse(raw);
+ if(!/^[a-f0-9-]{36}$/i.test(plan?.operationId||'')||
+    plan.payload?.batchId!=='B'+plan.operationId.replace(/-/g,''))throw Error('Bekleyen üretim kaydı okunamadı.');
+ return plan
+}
+function productionGuidance(){
+ return 'Üretim kaydının sonucu doğrulanamadı. Yeni üretim onaylama. Hesap bölümünde stokları eşitle veya bekleyen kaydı tekrar gönder.'
+}
+function drawProductionRecovery(){
+ try{recoveryActions.classList.toggle('cloud-hidden',!active||!pendingProduction())}
+ catch{recoveryActions.classList.add('cloud-hidden')}
+}
 
 /* Cloud full-stock editor: explicit remote writes only. The ordinary stock
    grid becomes read-only while cloud inventory is authoritative. */
@@ -204,7 +235,7 @@ function draw(){
  $('cloudConnectBtn').classList.toggle('cloud-hidden',!!session);
  $('cloudSignupBtn').classList.toggle('cloud-hidden',!!session);
  $('cloudUrl').value=config.url||'';$('cloudKey').value=config.key||'';
- $('cloudPassword').value='';updateAccessUI()
+ $('cloudPassword').value='';updateAccessUI();drawProductionRecovery()
 }
 function fromInputs(){
  config=normalizeConfig($('cloudUrl').value,$('cloudKey').value);
@@ -242,7 +273,7 @@ async function http(path,options={},authenticated=false,retry=true){
 function remember(auth){
  if(!auth?.access_token||!auth?.refresh_token)throw Error('Oturum bilgisi eksik.');
  session={access_token:auth.access_token,refresh_token:auth.refresh_token,
-  expiresAt:Date.now()+(Number(auth.expires_in)||3600)*1000};
+  expiresAt:Date.now()+(Number(auth.expires_in)||3600)*1000,userId:actorId(auth)};
  save(storage,SESSION,session);draw()
 }
 async function refresh(){
@@ -255,8 +286,14 @@ async function ensureToken(){
  if(!session)throw Error('Önce giriş yap.');
  if(session.expiresAt<Date.now()+60000)await refresh()
 }
-const rpc=(name,payload={})=>http('/rest/v1/rpc/'+name,
- {method:'POST',body:JSON.stringify(payload)},true);
+const rpc=(name,payload={},signal)=>http('/rest/v1/rpc/'+name,
+ {method:'POST',body:JSON.stringify(payload),signal},true);
+async function timedStockRpc(name,payload){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),20000);
+ try{return await rpc(name,payload,controller.signal)}
+ finally{clearTimeout(timer)}
+}
 
 function updateAccessUI(){
  const selected=$('cloudWorkspaceSelect').value||workspace;
@@ -380,22 +417,38 @@ async function signout(){
  session=null;memberWorkspaces=[];try{storage.removeItem(SESSION)}catch{}
  draw();status('Oturum kapatıldı.')
 }
-async function synchronize(force=false){
+async function synchronize(force=false,acknowledgedBatch=''){
  if(!workspace||!session||syncing)return false;
  syncing=true;
+ const requestedWorkspace=workspace,key=productionJournalKey();
  try{
-  const result=await rpc('beythaus_cloud_snapshot_v2',{p_workspace:workspace});
-  if(!result||!Array.isArray(result.pieces)||!Array.isArray(result.fullStocks)||!result.workspace)throw Error('Stok yanıtı eksik.');
+  const result=await timedStockRpc('beythaus_cloud_snapshot_v2',{p_workspace:requestedWorkspace});
+  if(workspace!==requestedWorkspace||productionJournalKey()!==key)return false;
+  if(!result||!Array.isArray(result.pieces)||!Array.isArray(result.fullStocks)||result.workspace?.id!==requestedWorkspace)throw Error('Stok yanıtı eksik.');
+  const pending=pendingProduction(key);
+  const found=!sendingProduction&&pending&&result.batches?.some(b=>b?.id===pending.payload.batchId&&b.productionCompleted===true);
   const next=JSON.stringify({
    pieces:result.pieces.map(x=>[x.id,x.version,x.status,x.l,x.w,x.t,x.material,x.location,x.notes]),
    events:result.movements?.[0]?.id,full:result.fullStocks.map(x=>[x.id,x.version,x.qty,x.price]),batches:result.batches?.[0]?.id,defaultLocation:result.workspace.defaultLocation
   });
   if(force||next!==fingerprint){app.enterCloudInventory(result);remoteFullStocks=result.fullStocks;fingerprint=next;refreshCloudFullStockEditor()}
   active=true;setStockUiLocked(true);updateAccessUI();
-  status('Ortak atölye bağlı · '+result.fullStocks.length+' tam stok türü · '+result.pieces.filter(x=>x.status==='available').length+
+  if(found){
+   storage.removeItem(key);
+   const message=acknowledgedBatch===pending.payload.batchId?
+    'Üretim kaydedildi. Güncel stok yüklendi.':'Bekleyen üretim kaydı doğrulandı. Stok ikinci kez düşülmedi.';
+   status(message);app.showCloudNotice?.(message)
+  }else if(pending&&!sendingProduction)status(productionGuidance(),true);
+  else status('Ortak atölye bağlı · '+result.fullStocks.length+' tam stok türü · '+result.pieces.filter(x=>x.status==='available').length+
    ' mevcut artık · sunucu denetimi açık.');
+  drawProductionRecovery();
   return true
- }catch(e){status('Bulut eşitlenemedi: '+e.message,true);return false}
+ }catch(e){
+  let pending=null;
+  try{pending=pendingProduction(key)}catch{}
+  status(pending?productionGuidance():'Bulut eşitlenemedi: '+e.message,true);
+  drawProductionRecovery();return false
+ }
  finally{syncing=false}
 }
 async function selectWorkspace(id){
@@ -451,6 +504,45 @@ async function run(action){
  }
  finally{busy=false}
 }
+async function submitProduction(plan,key,isRetry=false){
+ let done;
+ sendingProduction=true;
+ try{
+  done=await timedStockRpc('beythaus_cloud_production_v2',{
+   p_workspace:workspace,p_operation:plan.operationId,p_payload:plan.payload});
+  if(done?.ok!==true||done.batchId!==plan.payload.batchId)throw Error('Üretim kaydının sunucu yanıtı doğrulanamadı.');
+ }catch(e){
+  // The version guard returns 40001 before a write and *after* the same
+  // operation's idempotency lookup. Gateway errors are not proof of rollback.
+  if(e.cloudCode==='40001'||(!isRetry&&['22023','42501','28000'].includes(e.cloudCode))){
+   storage.removeItem(key);drawProductionRecovery();throw e
+  }
+  sendingProduction=false;
+  app.invalidateCloudPlan?.();
+  await synchronize(true);
+  if(pendingProduction(key)){
+   status(productionGuidance(),true);app.showCloudNotice?.(productionGuidance())
+  }
+  drawProductionRecovery();return
+ }finally{sendingProduction=false}
+ // Keep the confirmed request in the journal until current stock loads.
+ // A reload after an acknowledged write must not show stale stock as usable.
+ if(!isRetry)app.markCloudProductionComplete();
+ else app.invalidateCloudPlan?.();
+ await synchronize(true,isRetry?'':plan.payload.batchId);
+ if(pendingProduction(key)){
+  const message='Üretim kaydedildi fakat güncel stok alınamadı. Yeni üretimden önce stokları eşitle.';
+  status(message,true);app.showCloudNotice?.(message);drawProductionRecovery()
+ }
+}
+async function retryProduction(){
+ const key=productionJournalKey(),plan=pendingProduction(key);
+ if(!active||!plan)return;
+ await synchronize(true);
+ if(!pendingProduction(key))return;
+ if(!confirm('Fiziksel üretim tamamlandıysa bekleyen aynı kaydı yeniden gönder. Yeni bir üretim kaydı oluşturulmaz. Devam edilsin mi?'))return;
+ await submitProduction(plan,key,true)
+}
 const item=id=>app.getRemnantDB().pieces.find(x=>x.id===id);
 async function itemAction(kind,piece,changes=null,origin='manual'){
  if(!piece)throw Error('Parça bulunamadı.');
@@ -479,18 +571,28 @@ function interceptClick(e){
    await mutate('settings',{defaultLocation:value});return
   }
   if(target==='remnantConfirmProductionBtn'){
+   const key=productionJournalKey();
+   if(pendingProduction(key)){
+    app.invalidateCloudPlan?.();status(productionGuidance(),true);app.showCloudNotice?.(productionGuidance());return
+   }
+   if(!key)throw Error('Üretim kaydını güvenle takip etmek için oturumu kapatıp yeniden giriş yap.');
    const plan=app.cloudProductionPayload();
    if(!plan)throw Error('Tamamlanmış, doğrulanmış ve güncel düz kesim planı gerekli.');
    if(!confirm('Fiziksel üretim TAMAMLANDI mı? '+plan.payload.created.length+
      ' artık eklenecek, '+(plan.payload.consumed.length+plan.payload.usedFull.reduce((n,x)=>n+x.qty,0))+' fiziksel stok sunucuda tüketilecek.')){
     app.discardCloudProductionDraft?.(plan);return
    }
-   // A cancelled confirmation must never erase an already-sent request.
+   // Journal before fetch, in this tab only. Fail closed if Safari blocks
+   // session storage; no new request may proceed without its original ID.
+   try{
+    storage.setItem(key,JSON.stringify({operationId:plan.operationId,payload:plan.payload}));
+    if(pendingProduction(key)?.operationId!==plan.operationId)throw Error();
+   }catch{
+    app.discardCloudProductionDraft?.(plan);
+    throw Error('Bekleyen üretim kaydı bu sekmede saklanamadı. Sunucuya üretim gönderilmedi.')
+   }
    plan.submitted=true;
-   const done=await rpc('beythaus_cloud_production_v2',{
-     p_workspace:workspace,p_operation:plan.operationId,p_payload:plan.payload});
-    if(!done?.ok)throw Error('Üretim işlemi sunucu tarafından onaylanmadı.');
-   app.markCloudProductionComplete();if(!await synchronize(true))status('Üretim kaydedildi fakat güncel stok alınamadı.',true);
+   await submitProduction(plan,key);
    return
   }
   if(target==='remnantEditStatusAction'){
@@ -543,6 +645,7 @@ bind('cloudChangePasswordBtn',changePassword);
 $('cloudWorkspaceSelect').addEventListener('change',updateAccessUI);
 bind('cloudOpenBtn',()=>selectWorkspace($('cloudWorkspaceSelect').value));
 bind('cloudRefreshBtn',()=>synchronize(true));
+bind('cloudRetryProductionBtn',retryProduction);
 bind('cloudLeaveBtn',async()=>{if(active)leave()});
 bind('cloudCreateBtn',createWorkspace);bind('cloudJoinBtn',join);
 bind('cloudInviteBtn',invite);bind('cloudImportLocalBtn',importLocal);
@@ -558,7 +661,13 @@ draw();
 showRecoveryFromUrl();
 if(session&&config.url&&config.key){
  workspaces().then(items=>{
-  if(config.workspace&&items.some(x=>x.id===config.workspace))return selectWorkspace(config.workspace);
+  if(config.workspace&&items.some(x=>x.id===config.workspace)){
+   // An unavailable stock snapshot is not an authentication failure.
+   // Keep the account open so the user can reconnect to the same workshop.
+   return selectWorkspace(config.workspace).catch(()=>{
+    status('Ortak atölye açılamadı. Bağlantı gelince Atölyeyi aç düğmesini kullan.',true)
+   })
+  }
   status('Bulut oturumu mevcut. Atölye seç.')
  }).catch(()=>{session=null;draw();status('Oturum yenilemek için yeniden giriş yap.',true)})
 }

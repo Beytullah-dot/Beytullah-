@@ -154,7 +154,7 @@ function createClient(device,hash=''){
   location:{protocol:'https:',pathname:'/Beytullah-/',search:'',hash},history:{replaceState(...args){this.lastReplace=args}},crypto:{randomUUID:()=>'00000000-0000-4000-8000-'+String(++globalUuidCounter).padStart(12,'0')},
   addEventListener(){},print(){}};
  const context={document:doc,window,localStorage,navigator:{},URL,fetch:fakeFetch,
-  setInterval(){return 1},clearInterval(){},setTimeout(){},console,Date,JSON,Number,String,
+  setInterval(){return 1},clearInterval(){},setTimeout(){},clearTimeout(){},AbortController,console,Date,JSON,Number,String,
   Map,Array,Object,Math,Intl,Error,confirm(){return true},atob};
  vm.runInNewContext(cloudSource,context,{filename:'docs/cloud-inventory.js',timeout:10000});
  return {api:window.BeythausCloud,el,window,app,localStorage,listeners}
