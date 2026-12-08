@@ -44,14 +44,15 @@ anahtarlarını ekran görüntüsüne veya GitHub issue'suna ekleme.
 | 10 | Sadece TEST stoğu kullanarak temsilî üretim tamamla; artık oluşumu, değer, maliyet kaydı ve PDF'yi karşılaştır | Stok tam adedi azalır; yeni artığın kimliği/ölçüsü/rafı/kayıt değeri görünür; PDF saklanan üretim fotoğrafını tekrar üretir | Denenmedi |
 | 11 | Aynı tamamlanan üretimi tekrar gönder veya ağ yanıtı yokken aynı işlem kimliğiyle tekrar dene | Çift tüketim/çift maliyet kaydı olmaz; işlem çakışması açıkça açıklanır | Denenmedi |
 | 12 | Bağlantıyı kesip bulut stok değişikliği dene; sonra tekrar bağlanıp eşitle | Çevrimdışıyken bulut stoğu yazılmaz; çevrimiçi olduğunda sunucunun durumu esas alınır | Denenmedi |
+| 13 | iPhone Safari’de **yerel modda** örnek bir planın PDF’sini aç; paylaşımı iptal et, sonra tekrar açıp **Dosyalar’a Kaydet** seç ve kaydedilen PDF’yi aç | İptal indirme başlatmaz. Yeni denemede doğru PDF açılır; parça adları, kesim payı ve sırası görünür. Stok ve üretim geçmişi değişmez. | Denenmedi |
 
 ## Yayına kabul kuralı
 
-1–6 gerçek iPhone'da, 7–12 iki gerçek hesap/cihaz üzerinde tamamlanmadan
+1–6 ve 13 gerçek iPhone'da, 7–12 iki gerçek hesap/cihaz üzerinde tamamlanmadan
 `gerçek Safari + bulut E2E onaylandı` yazılamaz. WebKit otomasyonu yalnız
-**istemci etkileşim regresyonu** sağlar. Ayrıca sunucu tarafında bağımsız
-giyotin ağacı kanıtı olmadığı için bu açık güvenlik sınırlaması
-kapanmadan güvenilmeyen istemci verisini fiziksel üretim kanıtı sayma.
+**istemci etkileşim regresyonu** sağlar. Sunucu tarafındaki bağımsız kesim
+ağacı koruması izole PostgreSQL’de doğrulandı fakat canlı Supabase’e
+uygulanmadı. Güvenilmeyen istemci verisini tek başına üretim kanıtı sayma.
 
 Bir hata bulunursa `docs/`, `docs/engine/` veya ilgili SQL migration
 üzerinde düzeltme yap; mevcut sayfayı değiştiren bağımsız demo oluşturma.

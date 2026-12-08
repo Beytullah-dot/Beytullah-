@@ -1534,6 +1534,23 @@ function loadPDFEngine(){
  })().catch(err=>{pdfLoader=null;throw err});
  return pdfLoader;
 }
+// The already-prepared plan PDF calls share before the first await, while
+// the tap still has activation. A user cancellation is not a download request.
+async function shareOrDownloadPdf(blob,filename,title){
+ const appleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(appleMobile&&navigator.canShare&&navigator.share){
+  try{
+   const file=new File([blob],filename,{type:'application/pdf'});
+   if(navigator.canShare({files:[file]})){
+    await navigator.share({files:[file],title});return true
+   }
+  }catch(error){
+   if(error?.name==='AbortError')return false;
+   console.warn('PDF paylaşımı başarısız; indirme deneniyor',error);
+  }
+ }
+ download(blob,filename);return true
+}
 async function exportCostRecordPdf(batchId){
  const record=remnantDB.batches.find(b=>b.id===batchId&&b.productionCompleted);
  if(!record){toast('Tamamlanan üretim kaydı bulunamadı.');return false}
@@ -1545,14 +1562,7 @@ async function exportCostRecordPdf(batchId){
    catch(error){reject(error)}
   });
   const filename='Beythaus-Cut-Uretim-'+String(record.id).replace(/[^a-zA-Z0-9-]/g,'')+'.pdf';
-  if(/iPad|iPhone|iPod/.test(navigator.userAgent||'')&&navigator.share&&navigator.canShare){
-   const file=new File([blob],filename,{type:'application/pdf'});
-   if(navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:record.projectName+' · Üretim PDF'});return true}
-    catch(error){if(error?.name==='AbortError')return false}
-   }
-  }
-  download(blob,filename);return true
+  return await shareOrDownloadPdf(blob,filename,record.projectName+' · Üretim PDF');
  }catch(error){console.error('Üretim arşivi PDF',error);toast('Arşiv PDF oluşturulamadı: '+error.message);return false}
 }
 function makePdfDocument(){
@@ -1675,21 +1685,10 @@ function exportCachedPdf(){
   return;
  }
  const {blob,filename}=cachedPdf;
- const file=new File([blob],filename,{type:'application/pdf'});
- const appleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- if(appleMobile&&navigator.canShare&&navigator.share&&navigator.canShare({files:[file]})){
-  // Share directly in the same user activation. iOS offers Save to Files / iCloud Drive.
-  try{const result=navigator.share({files:[file],title:filename});
-   if(result?.catch)result.catch(err=>{
-    if(err?.name==='AbortError')return;
-    console.warn('PDF paylaşımı başarısız',err);
-    toast('Paylaşım açılamadı. Safari üzerinden yeniden deneyin.');
-   })
-   return
-  }catch(err){console.warn('PDF sharing fallback',err)}
- }
- // On browsers with download support, a ready Blob is downloaded synchronously.
- download(blob,filename);
+ return shareOrDownloadPdf(blob,filename,filename).catch(error=>{
+  console.warn('PDF indirme başarısız',error);
+  toast('PDF indirilemedi. Yazdırma seçeneğini kullanabilirsin.');
+ });
 }
 byId('downloadPdfTopBtn').onclick=exportCachedPdf;
 
