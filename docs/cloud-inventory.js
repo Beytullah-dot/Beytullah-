@@ -232,7 +232,11 @@ async function http(path,options={},authenticated=false,retry=true){
  const r=await fetch(config.url+path,{...options,headers,cache:'no-store'});
  if(r.status===401&&authenticated&&retry){await refresh();return http(path,options,true,false)}
  const result=await r.json().catch(()=>({message:'Sunucu yanıtı çözülemedi'}));
- if(!r.ok)throw Error(explainAuthError(result,r.status));
+ if(!r.ok){
+  const error=Error(explainAuthError(result,r.status));
+  error.cloudCode=String(result?.code||'');
+  throw error
+ }
  return result
 }
 function remember(auth){
@@ -432,8 +436,19 @@ async function run(action){
  if(busy)return;
  busy=true;
  try{await action()}
- catch(e){status('Bulut işlemi başarısız: '+e.message,true);
-  if(active)await synchronize(true)}
+ catch(e){
+  const stale=active&&e.cloudCode==='40001';
+  // Refresh first: a successful snapshot must not hide the failure the
+  // person just saw. Retire a stale plan even if the refresh also fails.
+  if(stale)app.invalidateCloudPlan?.();
+  const refreshed=active&&await synchronize(true);
+  const message=stale?(refreshed?
+   'Stok başka bir işlemde değişti. Güncel stok yüklendi; kesim planını yeniden hesapla.':
+   'Stok başka bir işlemde değişti. Stokları eşitle ve kesim planını yeniden hesapla.'):
+   'Bulut işlemi başarısız: '+e.message;
+  status(message,true);
+  if(stale)app.showCloudNotice?.(message)
+ }
  finally{busy=false}
 }
 const item=id=>app.getRemnantDB().pieces.find(x=>x.id===id);
@@ -467,7 +482,11 @@ function interceptClick(e){
    const plan=app.cloudProductionPayload();
    if(!plan)throw Error('Tamamlanmış, doğrulanmış ve güncel düz kesim planı gerekli.');
    if(!confirm('Fiziksel üretim TAMAMLANDI mı? '+plan.payload.created.length+
-     ' artık eklenecek, '+(plan.payload.consumed.length+plan.payload.usedFull.reduce((n,x)=>n+x.qty,0))+' fiziksel stok sunucuda tüketilecek.'))return;
+     ' artık eklenecek, '+(plan.payload.consumed.length+plan.payload.usedFull.reduce((n,x)=>n+x.qty,0))+' fiziksel stok sunucuda tüketilecek.')){
+    app.discardCloudProductionDraft?.(plan);return
+   }
+   // A cancelled confirmation must never erase an already-sent request.
+   plan.submitted=true;
    const done=await rpc('beythaus_cloud_production_v2',{
      p_workspace:workspace,p_operation:plan.operationId,p_payload:plan.payload});
     if(!done?.ok)throw Error('Üretim işlemi sunucu tarafından onaylanmadı.');
