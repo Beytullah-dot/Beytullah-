@@ -53,8 +53,9 @@ self.onmessage=event=>{
     cost:unknownCostBins?null:costs.reduce((a,b)=>a+b,0),unknownCostBins};
   }
   function offer(plan,source){
+   const prior=pool.get(selected)?.plan;
    if(!pool.offer(plan,data,source))return;
-   if(pool.get(selected)?.plan===plan)post('first-candidate',{plan,source});
+   if(prior!==plan&&pool.get(selected)?.plan===plan)post('first-candidate',{plan,source});
    if(!mixed)return;
    const bucket=new Map();
    for(const bin of plan.bins){
@@ -95,6 +96,35 @@ self.onmessage=event=>{
     const bestGroups=[...perGroup.values()].map(p=>p.get(selected));
     if(bestGroups.every(x=>x?.complete))
      offer(aggregate(bestGroups.flatMap(x=>x.plan.bins)),'group-portfolio');
+   }
+   // Preserve the previous search and its full budget. The extra area-first
+   // start can only enter the audited pool after the previous incumbent.
+   if(selected!=='area'&&data.parts.length<=250&&data.stocks.length<=32&&Date.now()<started+2370){
+    const areaStart=engine.optimize(data,false,false,'area',{deadline:started+2550});
+    if(areaStart)offer(areaStart,'alternate-stock-order');
+   }
+   // Opening a smaller stock first sometimes creates a better giyotin
+   // arrangement even for cost/count. Keep the existing incumbent, and
+   // try that alternative only within the remaining first result budget.
+   if(selected!=='area'){
+    const bridgeEnd=started+2550;
+    let pending=groups.size,improved=false;
+    for(const [key,input] of groups){
+     const now=Date.now(),budget=Math.floor((bridgeEnd-now)/pending--);
+     const groupPool=perGroup.get(key),prior=groupPool.get(selected);
+     if(!prior?.complete||budget<35)continue;
+     const area=engine.searchPortfolioGroup(input,prior.plan,selected,
+      {deadline:now+Math.floor(budget*.63),maxTrials:input.parts.length<=35?144:90,restartPolicy:'area-sweep'});
+     if(area&&groupPool.offer(area,input,'alternate-stock-order')&&groupPool.get(selected)?.plan===area)improved=true;
+     const diverse=engine.searchPortfolioGroup(input,groupPool.get(selected).plan,selected,
+      {deadline:now+budget,maxTrials:180,restartPolicy:'diverse',offset:9109});
+     if(diverse&&groupPool.offer(diverse,input,'alternate-stock-order')&&groupPool.get(selected)?.plan===diverse)improved=true;
+    }
+    if(improved){
+     const winners=[...perGroup.values()].map(p=>p.get(selected));
+     if(winners.every(x=>x?.complete))
+      offer(aggregate(winners.flatMap(x=>x.plan.bins)),'alternate-stock-order');
+    }
    }
   }else{
    for(let i=0;i<sequence.length;i++){

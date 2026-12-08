@@ -123,7 +123,7 @@ return a.bins.reduce((s,x)=>s+x.free.length,0)-b.bins.reduce((s,x)=>s+x.free.len
 
 // One physical material group, many cheap packing starts. A whole-project
 // restart throws away compatible improvements from unrelated groups.
-function searchPortfolioGroup(data,initial,objective,{deadline,maxTrials=240,offset=0}={}){
+function searchPortfolioGroup(data,initial,objective,{deadline,maxTrials=240,offset=0,restartPolicy=null}={}){
  if(state.mode!=='guillotine'||!data.parts.length||data.parts.length>170||
     data.stocks.length>12||!['count','cost','area'].includes(objective))return null;
  const cfg={mode:'guillotine',kerf:data.kerf,trim:data.trim,m3:data.m3,priceMode:state.priceMode,
@@ -140,7 +140,15 @@ function searchPortfolioGroup(data,initial,objective,{deadline,maxTrials=240,off
    }
    return out.map((x,order)=>({...x,order}));
   };
-  const candidate=packAttempt(shuffle(data.parts),shuffle(data.stocks),cfg,trial);
+  // Ranking used to open the next board is only a construction heuristic.
+  // Audit and selection below still use the user's actual objective.
+  const alternate=['area','minimum','economic'][Math.floor(t/30)%3];
+  const areaSweep=restartPolicy==='area-sweep', diverse=restartPolicy==='diverse';
+  const construction=areaSweep||diverse?
+   {...cfg,objective:areaSweep?'area':alternate,portfolio:false}:cfg;
+  const candidate=areaSweep?packAttempt(data.parts,data.stocks,construction,t):
+   packAttempt(shuffle(data.parts),shuffle(data.stocks),construction,
+    diverse?((t%30)*11+Math.floor(t/90)*3):trial);
   if(best&&candidate.unplaced.length>best.unplaced.length)continue;
   if(best&&candidate.unplaced.length===best.unplaced.length&&metric(candidate)>metric(best)+1e-7)continue;
   const area=offcutMetrics(candidate).largestArea;
@@ -709,7 +717,7 @@ function exactRefinePlan(initial,data,cfg){
 }
 
 const blockRepair=blockRepairModule?.createRepair({packAttempt,auditCutPlan,binCost,compare});
-function optimize(data,enhanced=true,exact=true,objective='economic'){const groups=new Map(),stockgroups=new Map();for(const p of data.parts){const key=mkey(p.material,p.t);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p)}for(const s of data.stocks){const key=mkey(s.material,s.t);if(!stockgroups.has(key))stockgroups.set(key,[]);stockgroups.get(key).push(s)}let result={bins:[],unplaced:[],partArea:0,stockArea:0,cost:0,unknownCostBins:0,placedCount:0},search={baselineStockCount:0,savedStockCount:0,refinementAttempts:0,refinementSteps:0,offcutAttempts:0,offcutImprovements:0,offcutAreaGain:0,offcutTimeLimited:false},cfg={objective,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true,kerf:data.kerf,trim:data.trim,m3:data.m3,mode:state.mode,priceMode:state.priceMode};for(const [key,group]of groups){const stock=stockgroups.get(key)||[];let best=null;const trials=group.length<=35?144:group.length<=120?90:group.length<=400?40:14;for(let tr=0;tr<trials;tr++){const r=packAttempt(group,stock,cfg,tr);if(compare(r,best,objective)<0)best=r;if(best?.unplaced.length===0&&best?.bins.length===1&&best.stockArea<=group.reduce((a,p)=>a+p.l*p.w,0)*1.005)break}search.baselineStockCount+=best.bins.length;
+function optimize(data,enhanced=true,exact=true,objective='economic',control=null){const groups=new Map(),stockgroups=new Map();for(const p of data.parts){const key=mkey(p.material,p.t);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p)}for(const s of data.stocks){const key=mkey(s.material,s.t);if(!stockgroups.has(key))stockgroups.set(key,[]);stockgroups.get(key).push(s)}let result={bins:[],unplaced:[],partArea:0,stockArea:0,cost:0,unknownCostBins:0,placedCount:0},search={baselineStockCount:0,savedStockCount:0,refinementAttempts:0,refinementSteps:0,offcutAttempts:0,offcutImprovements:0,offcutAreaGain:0,offcutTimeLimited:false},cfg={objective,allowNarrowScrapCuts:data.allowNarrowScrapCuts===true,kerf:data.kerf,trim:data.trim,m3:data.m3,mode:state.mode,priceMode:state.priceMode};for(const [key,group]of groups){const stock=stockgroups.get(key)||[];let best=null;const trials=group.length<=35?144:group.length<=120?90:group.length<=400?40:14;for(let tr=0;tr<trials;tr++){if(control&&Date.now()>=control.deadline)return null;const r=packAttempt(group,stock,cfg,tr);if(compare(r,best,objective)<0)best=r;if(best?.unplaced.length===0&&best?.bins.length===1&&best.stockArea<=group.reduce((a,p)=>a+p.l*p.w,0)*1.005)break}search.baselineStockCount+=best.bins.length;
 const refined=enhanced?improveGroupPacking(best,group,cfg):{solution:best,attempts:0,improvements:0};
 search.refinementAttempts+=refined.attempts;search.refinementSteps+=refined.improvements;
 search.savedStockCount+=best.bins.length-refined.solution.bins.length;
