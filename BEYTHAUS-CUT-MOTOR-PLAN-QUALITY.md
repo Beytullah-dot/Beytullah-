@@ -8,7 +8,7 @@
 
 ## Tanı ve hedef regresyonu
 
-- 168 parçalık kıt stok örneği (930124): taban 16 levha ve maliyet hedefinde 29.698 sentetik fiyat birimi. İlk deney 15 levha ve 28.012 birim gösterdi; eski uzun referans 15 levha ve 28.048 birimdi. 15 levha, bağımsız aramada bulunmuş eski referansı yakalamaktır. Ürünün güvenli sayım alt sınırı 14 olduğundan kanıtlı optimum etiketi henüz verilmez.
+- 168 parçalık kıt stok örneği (930124): taban 16 levha ve maliyet hedefinde 29.698 sentetik fiyat birimi. İlk deney 15 levha ve 28.012 birim gösterdi; eski uzun referans 15 levha ve 28.048 birimdi. 15 levha, bağımsız aramada bulunmuş eski referansı yakalamaktır. Bu ilk sürümde alt sınır 14'tü; PR #74 ile iki aday stok şekli de elendi ve 15 levha daha sonra ürün içinde kanıtlandı.
 - 930122 maliyet hedefinde taban 21.262, hedef referans 20.942. Yeni CI deneyi iki örneğin iki hedefini de fiziksel olarak denetler ve hedef değerleri kontrol eder.
 - `tests/stage2/alternate-stock-order.cjs` iki hedef örneğini çalıştırır. `BEY_BASELINE_ROOT=/path/to/base BEY_STOCK_MATRIX=1 node tests/stage2/alternate-stock-order.cjs results.json` aynı makinede iki hedefi ve önceki iki tohum kümesinin dışında dondurulmuş 12 yeni örneği karşılaştırır. Yeni örnekler referans optimum değil, bağımsız fiziksel tanıkla mümkün olduğu doğrulanan işlerdir. Önceki 40×2 ticari kabul dağılımı ayrı bir regresyondur.
 
@@ -22,6 +22,11 @@ Diğer dört grubun güvenli minimumları toplam 13, bu grubun minimumu 2. Birli
 - İlave bağımsız sayım: `g++ -O3 -std=c++17 tests/stage2/indexed-board-oracle.cc -o /tmp/bey-indexed && node tests/stage2/single-board-shape-bound.cjs /tmp/bey-indexed`. İki stokta ayrı ayrı 32.767 indeksli alt küme (çoğaltma sıkıştırması yok); 31.590 ve 32.761 alt kümede iyimser zarf var, tam parça kümesinde iki stok için de yok.
 - Matris: PR #73 tabanıyla aynı ortamda `node tests/stage2/commercial-portfolio.cjs <çıktı.json>`; yeni ilk-plan tohumları `BEY_BASELINE_ROOT=<önceki kaynak> node tests/stage2/single-board-proof-holdout.cjs <çıktı.json>`. Optimum etiketi kapalı/başarısız aramada değiştirilmez; UI ilk planı kanıt Worker'ını beklemez.
 
-## Sıradaki ölçülebilir fırsat
+## Sınırlı maliyet takası: 930101
 
-930101'de en büyük kalan referans maliyet açığı 851 sentetik birim (25.408'e karşı 24.557). Ön yüz grubunda üç büyük stoktan biri, iki küçük ucuz stok seçildiğinde ortadan kalkabiliyor. Tek-levha kanıtından ayrı olarak, etkilenen parçaları yeniden paketle; geometrik denetimler, seçili amaç, ilk aday ve süre bütçesi sabit. Bu sentetik kanıtlar evrensel optimum veya gerçek iPhone/atölye kabulü değildir.
+Önceki taban [PR #74](https://github.com/Beytullah-dot/Beytullah-/pull/74). 930101'deki eski referans 24.557, önceki ürün sonucu 25.408 sentetik birim. Sabit yönlü panel grubunda 3 aynı büyük levha varsa motor, 2 büyük levhayı tutup kalan biri yerine maliyeti daha düşük iki küçük stok kullanmayı dener. Uzun parçalar büyük levhalarda birer boy şeridine alınır; diğerleri yandaki şeritlere ve küçük levhalara kesim payıyla yerleştirilir. Stok adetleri, kalınlık, fiyat ve dönüş izinleri gevşetilmez. Her tam aday fiziksel kesim ağacını ve bağımsız denetimi geçer. Limitte önceki plan kalır; bu arama bir optimumluk ispatı değildir.
+
+- 145 parçalık 930101: aynı girdiyi alan Worker 25.408 yerine 23.813 sentetik birime ulaştı (%6,28); maliyet seçildiğinde 13 yerine 14 levha kullanıldı. Yalnız değişen 23 parçalık grup 7.860→6.265. Eski referansın bir yerleşim planı ürün koduna girmez.
+- Yalnız maliyet modu, fiyatı bilinen mevcut tam planda denenir. Mevcut ilk aday ve önceki arama sırası değişmez, 2,55 s iç arama / 2,9 s UI sınırının kalan kısmı kullanılır. Aynı maliyette kullanılabilir en büyük tek artık korunur. En az levha hedefinde bu takas yok.
+- Yerel kapı: `node tests/stage2/anchored-stock-exchange.cjs`. Karşılaştırma: PR #74 ve aday için `node tests/stage2/commercial-portfolio.cjs sonuç.json`; yeni 12 iş için `BEY_BASELINE_ROOT=<PR74> BEY_HOLDOUT_START=934700 node tests/stage2/single-board-proof-holdout.cjs sonuç.json`. Sentetik ölçümdür, gerçek fiyat/atölye kabulü değildir.
+- Sırada: kalan maliyet farklarını son ürün matrisiyle yeniden sırala. Bir tasarruf yalnız bağımsız fiziksel doğrulamadan geçtiğinde ve iki hedefin regresyonu korununca yayımlanır.
