@@ -567,7 +567,8 @@
    Math.max(0,s.l-2*cfg.trim)*Math.max(0,s.w-2*cfg.trim),0);
   // Keep the wider candidate shortlist for near-saturated stock only.
   // These remain actual full-edge crops, independently audited below.
-  const dense=capacity>0&&demand>=capacity*.9;
+  const dense=items.length<=180&&classes.length<=72&&
+   capacity>0&&demand>=capacity*.9;
   const cropFraction=dense?.05:.025;
   let checks=0;
   for(const stock of stocks){
@@ -600,7 +601,7 @@
        dw>EPS&&dw<k-EPS||dh>EPS&&dh<k-EPS)return;
     found.push({node,stock,slots:node.slots,count:node.count,
      exact:dw<=EPS&&dh<=EPS,
-     standard:dw<=Math.max(24,W*.025)&&dh<=Math.max(24,H*.025),
+     standard:!dense||(dw<=Math.max(24,W*.025)&&dh<=Math.max(24,H*.025)),
      occupancy:node.slots.reduce((s,i)=>s+
       classes[i].sample.l*classes[i].sample.w,0)/(W*H)})
    };
