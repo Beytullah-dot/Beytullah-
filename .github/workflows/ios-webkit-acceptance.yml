@@ -48,6 +48,7 @@ jobs:
           node tests/stage2/browser-matrix.cjs
           node tests/stage2/first-plan-browser.cjs
           node tests/stage2/offline-first-plan.cjs
+          node tests/stage2/local-production-browser.cjs
 
       - name: Stage 1 screen and production PDF evidence
         if: always()
@@ -63,4 +64,12 @@ jobs:
         with:
           name: stage2-browser-matrix-evidence
           path: tests/stage2/results/browser-matrix.json
+          if-no-files-found: warn
+
+      - name: Publish isolated local production evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-production-browser-evidence
+          path: tests/stage2/results/local-production/
           if-no-files-found: warn

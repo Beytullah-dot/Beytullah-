@@ -135,7 +135,9 @@ const archived=win.BeythausProductionArchive.createPdfDefinition({
  pieces:[{x:0,y:0,w:40,h:40,label:'P01',rotated:false}],
  cuts:[{axis:'vertical',source:{x:0,y:0,w:100,h:80},at:43,number:1}]}]}
 });
-assert.ok(archived.content.some(c=>typeof c.svg==='string'&&c.svg.includes('<line ')));
+const boardFigure=archived.content.find(c=>c.unbreakable&&c.stack?.some(row=>row.text?.startsWith('STOK 1')));
+assert.ok(boardFigure?.stack.some(c=>typeof c.svg==='string'&&c.svg.includes('<line ')),
+ 'Archived board title and cut drawing stay in one pagination block');
 assert.ok(archived.content.some(c=>c.table?.body?.some(r=>r[0]==='Toplam proje maliyeti')));
 assert.ok(sw.includes('./engine/production-archive.js'));
 console.log('Engine architecture contract: 20 public methods preserved, mutable project switching safe, independent audit rejects partial cuts, load order/PWA verified.');
