@@ -12,6 +12,7 @@ const EXTRA='Sentetik atölye gideri';
 const BASE='http://127.0.0.1:8765';
 const out=path.resolve(process.env.BEY_LOCAL_PRODUCTION_REPORT||'tests/stage2/results/local-production');
 const wait={timeout:25000};
+const observeOld=process.env.BEY_PDF_OBSERVE_BASELINE==='1';
 const seed={version:1,pieces:[{id:'R-SYNTHETIC',l:220,w:175,t:18,material:'ARTIK-TEST',
  category:'panel',grain:'length',bookValue:31,location:'TEST-RAF',status:'available',createdAt:1700000000000}],
  batches:[],movements:[],defaultLocation:'TEST-RAF',fullStocks:null};
@@ -35,6 +36,37 @@ async function clickConfirm(page,accept){
  if(accept)await prompt.accept();else await prompt.dismiss();
  await action;
 }
+async function testPdfDecision(page,button,mode,filename){
+ await page.evaluate(mode=>{window.__pdfShareMode=mode;window.__pdfEvents={shares:[],downloads:[]}},mode);
+ const shouldDownload=['unsupported','can-share-error','share-error'].includes(mode)&&!observeOld;
+ const waitDownload=shouldDownload?page.waitForEvent('download',{timeout:30000}):null;
+ await button.click(wait);
+ const shouldShare=['share-error','cancel','success'].includes(mode);
+ if(shouldShare)await page.waitForFunction(()=>window.__pdfEvents.shares.length===1,null,wait);
+ if(observeOld){
+  await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Paylaşım açılamadı'),null,wait);
+  assert.deepEqual(await page.evaluate(()=>window.__pdfEvents.downloads),[],
+   'base unexpectedly downloaded after async rejection');
+  console.log('BASELINE: the plan PDF share rejected asynchronously and no download was attempted.');
+  return
+ }
+ if(waitDownload){
+  const f=await waitDownload;
+  assert.match(f.suggestedFilename(),filename);
+  assert.equal(fs.readFileSync(await f.path()).subarray(0,5).toString(),'%PDF-');
+ }
+ // Let the share promise continuations finish, including the cancel branch.
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ const observed=await page.evaluate(()=>window.__pdfEvents);
+ assert.equal(observed.shares.length,shouldShare?1:0,mode);
+ assert.equal(observed.downloads.length,shouldDownload?1:0,mode);
+ if(shouldShare){
+  assert.match(observed.shares[0].name,filename);
+  assert.equal(observed.shares[0].type,'application/pdf');
+  assert.equal(observed.shares[0].prefix,'%PDF-');
+ }
+ return {mode,shared:observed.shares.length,downloaded:observed.downloads.length};
+}
 async function main(){
  const browser=await webkit.launch({headless:true});
  try{
@@ -55,8 +87,24 @@ async function main(){
      (key==='beythaus-cut-v2'||key===workspace)))throw new DOMException('Synthetic quota','QuotaExceededError');
     return original.call(this,key,value);
    };
-   // Verify the download fallback; Web Share handoff requires a real phone.
-   Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});
+   // A native share sheet is unavailable here. Instrument only the browser
+   // boundary; app clicks, audited plans and PDF bytes remain real.
+   window.__pdfShareMode='unsupported';
+   window.__pdfEvents={shares:[],downloads:[]};
+   document.addEventListener('click',event=>{
+    if(event.target instanceof HTMLAnchorElement&&event.target.download.endsWith('.pdf'))
+     window.__pdfEvents.downloads.push(event.target.download);
+   },true);
+   Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>{
+    if(window.__pdfShareMode==='can-share-error')throw new DOMException('Synthetic inability to check','NotAllowedError');
+    return window.__pdfShareMode!=='unsupported';
+   }});
+   Object.defineProperty(navigator,'share',{configurable:true,value:async({files})=>{
+    const mode=window.__pdfShareMode,file=files[0];
+    window.__pdfEvents.shares.push({name:file.name,type:file.type,prefix:await file.slice(0,5).text()});
+    if(mode==='cancel')throw new DOMException('Synthetic cancel','AbortError');
+    if(mode==='share-error')throw new DOMException('Synthetic async rejection','NotAllowedError');
+   }});
   },{ledger:LEDGER,workspace:WORKSPACE,seed});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -85,6 +133,13 @@ async function main(){
   assert(checked.ok&&checked.complete,JSON.stringify(checked));
   assert.equal(first.plan.bins.length,2);
   assert.deepEqual((await read(page)).ledger,before.ledger,'calculation consumed inventory');
+  const top=page.locator('#downloadPdfTopBtn');
+  await top.waitFor({state:'visible',...wait});
+  await page.waitForFunction(()=>!document.querySelector('#downloadPdfTopBtn').disabled,null,wait);
+  if(observeOld){await testPdfDecision(page,top,'share-error',/^Beythaus-Cut-URETIM-.*\.pdf$/);return}
+  const pdfModes=['success','cancel','share-error','unsupported','can-share-error'],shareEvidence={plan:[],archive:[]};
+  for(const mode of pdfModes)shareEvidence.plan.push(await testPdfDecision(page,top,mode,/^Beythaus-Cut-URETIM-.*\.pdf$/));
+  assert.deepEqual((await read(page)).ledger,before.ledger,'plan PDF sharing wrote inventory');
   await clickConfirm(page,false);
   assert.deepEqual((await read(page)).ledger,before.ledger,'dismissed confirm wrote inventory');
   await page.locator('#bhDrawerHandle').click(wait);
@@ -156,6 +211,9 @@ async function main(){
   await page.locator('#bhWorkspaceDrawer [data-bh-view="costs"]').click(wait);
   assert.match(await page.locator('#bhCostRecords').innerText(),/Beythaus test üretimi/);
   assert.match(await page.locator('#bhCostRecords').innerText(),/Sentetik atölye gideri/);
+  const archive=page.locator('[data-bh-cost-pdf]');
+  for(const mode of pdfModes)shareEvidence.archive.push(await testPdfDecision(page,archive,mode,/^Beythaus-Cut-Uretim-.*\.pdf$/));
+  await page.evaluate(()=>{window.__pdfShareMode='unsupported'});
   const downloaded=page.waitForEvent('download',{timeout:30000});
   await page.locator('[data-bh-cost-pdf]').click(wait);
   const file=await downloaded;
@@ -193,9 +251,9 @@ async function main(){
     'project cache failure recovered from ledger','archive download unchanged','stock headers stay with drawings'],
    stockBefore:before.stateQty,stockAfter:d.stateQty,stockAfterReload:reloaded.stateQty,
    consumedRemnants:batch.usedIds.length,createdRemnants:created.length,cost:batch.totalCost,
-   batchCount:d.ledger.batches.length,incomingPlanChecks:{ok:checked.ok,placed:checked.placed,boards:checked.count},pdfPages:pdf.numpages
+   batchCount:d.ledger.batches.length,pdfShare:shareEvidence,incomingPlanChecks:{ok:checked.ok,placed:checked.placed,boards:checked.count},pdfPages:pdf.numpages
   },null,2)+'\n');
-  console.log('PASS local production: calculation/dismiss/quota/double-submit guard, full stock and remnant movement, reload recovery, recorded cost and archived PDF.');
+  console.log('PASS local production: calculation/dismiss/quota/double-submit guard, full stock and remnant movement, reload recovery, recorded cost, archived PDF and 10 simulated PDF share outcomes.');
  }finally{await browser.close()}
 }
 main().catch(error=>{console.error(error.message,error.details??'',error.stack||error);process.exitCode=1});
