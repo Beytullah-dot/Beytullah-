@@ -1,7 +1,9 @@
 -- Minimal Supabase Auth stand-in for local PostgreSQL-only SQL smoke tests.
 -- Not deployed to Supabase: Supabase already provides auth.users/auth.uid().
-create role anon nologin;
-create role authenticated nologin;
+do $$begin
+ if not exists(select from pg_roles where rolname='anon') then create role anon nologin; end if;
+ if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+end$$;
 create schema auth;
 create table auth.users(id uuid primary key);
 insert into auth.users(id) values
