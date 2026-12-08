@@ -126,7 +126,6 @@
      all.push({node,stock:ref.stock,stockIndex,mask:node.mask,
       indices:node.indices,count:node.indices.length,
       exact:dw<=EPS&&dh<=EPS,
-     standard:dw<=Math.max(24,W*.025)&&dh<=Math.max(24,H*.025),
       slackRatio:Math.max(0,1-(node.w*node.h)/(ref.w*ref.h))})
    }
   }
