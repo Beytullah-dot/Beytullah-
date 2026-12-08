@@ -3,7 +3,7 @@
 importScripts('./engine/material-policy.js','./engine/optimality-certificate.js',
  './engine/physical-verifier.js','./engine/production-audit.js','./engine/mixed-strip-patterns.js',
  './engine/guillotine-block-repair.js','./engine/cutting-engine.js','./engine/material-allocator.js',
- './engine/candidate-pool.js','./engine/multiplicity-search.js');
+ './engine/candidate-pool.js','./engine/multiplicity-search.js','./engine/anchored-stock-exchange.js');
 self.onmessage=event=>{
  const job=event.data||{},data=job.data;
  if(job.type!=='first-plan')return;
@@ -124,6 +124,32 @@ self.onmessage=event=>{
      const winners=[...perGroup.values()].map(p=>p.get(selected));
      if(winners.every(x=>x?.complete))
       offer(aggregate(winners.flatMap(x=>x.plan.bins)),'alternate-stock-order');
+    }
+   }
+   if(selected==='cost'&&Number.isFinite(pool.get(selected)?.plan.cost)){
+    let improved=false;
+    // The existing stock bridge runs first; spend only its remaining time.
+    const end=Math.min(started+2535,Date.now()+95);
+    for(const [key,input] of groups){
+     if(Date.now()>=end)break;
+     const groupPool=perGroup.get(key),prior=groupPool.get(selected);
+     if(!prior?.complete)continue;
+     let options;
+     try{options=self.BeythausAnchoredStockExchange.search(input,prior.plan,
+      {deadline:Math.min(end,Date.now()+65),mkBin:engine.mkBin,
+       price:s=>engine.binCost(s,{priceMode:cfg.priceMode,m3:data.m3})})}
+     catch(_){continue} // Optional search cannot invalidate the verified incumbent.
+     for(const bins of options){
+      if(Date.now()>=started+2550)break;
+      const plan=aggregate(bins);
+      if(groupPool.offer(plan,input,'anchored-stock-exchange')&&groupPool.get(selected)?.plan===plan)
+       improved=true;
+     }
+    }
+    if(improved){
+     const winners=[...perGroup.values()].map(p=>p.get(selected));
+     if(winners.every(x=>x?.complete))
+      offer(aggregate(winners.flatMap(x=>x.plan.bins)),'anchored-stock-exchange');
     }
    }
   }else{

@@ -5,9 +5,11 @@ const {spawnSync}=require('node:child_process');
 const {apartment}=require('../commercial-stage0/generator.cjs');
 const R=require('../commercial-stage0/reference.cjs');
 const baseline=process.env.BEY_BASELINE_ROOT;
-assert(baseline,'set BEY_BASELINE_ROOT to the independent PR #73 checkout');
+assert(baseline,'set BEY_BASELINE_ROOT to the independent prior release checkout');
 const roots=[baseline,path.resolve(__dirname,'../..')],rows=[];
-for(let seed=934500;seed<934512;seed++){
+const start=Number(process.env.BEY_HOLDOUT_START??934500);
+assert(Number.isSafeInteger(start)&&start>0);
+for(let seed=start;seed<start+12;seed++){
  const {data,witness}=R.addWitness(apartment(seed));
  const physical=R.score(data,witness);
  assert(physical.ok&&physical.complete);
