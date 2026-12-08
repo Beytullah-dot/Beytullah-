@@ -124,6 +124,7 @@ jobs:
           node tests/stage2/small-recovery.cjs
           node tests/stage2/first-plan-worker.cjs
           node tests/stage2/dual-feasible-cover.cjs
+          node tests/stage2/single-board-shape-bound.cjs
           node tests/stage2/alternate-stock-order.cjs
       - name: Verify frozen 20–25 board tight-stock inputs and independent witnesses
         run: |

@@ -277,6 +277,47 @@ async function main() {
   assert.match(mixedPdf.text,/YAN · dönüş 0°/);
   assert.match(mixedPdf.text,/TABAN · dönüş 90°/);
   assert.equal(await page.evaluate(()=>window.BeythausCut.getState().stocks[0].qty),751);
+  // The loose area bound is one; the two actual shapes both require two
+  // boards for this fixed-direction front group. Check the live Worker
+  // method and the selected goal badge through the mobile run button.
+  {
+    const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
+    const {data}=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,
+      'commercial-stage0/results/campaign.json.gz')))).instances.find(i=>i.seed===930124);
+    const key='panel|front18';
+    await page.evaluate(({parts,stocks,trim,kerf})=>{
+      const app=window.BeythausCut,d=app.defaultData();
+      const material='Proof Front';
+      const Native=window.Worker;
+      window.Worker=class extends Native {
+        constructor(url,...args){
+          super(url,...args);
+          if(String(url).includes('optimality-worker.js'))this.addEventListener('message',e=>{
+            if(e.data?.type==='certificate')window._shapeCountProof=e.data.count;
+          });
+        }
+      };
+      window._restoreShapeProofWorker=()=>{window.Worker=Native};
+      Object.assign(d,{unit:'mm',mode:'guillotine',materialMode:'single',
+        singleCategory:'panel',singleMaterial:material,objective:'count',trim,kerf,
+        parts:parts.map(p=>({...p,qty:1,material})),stocks:stocks.map(s=>({...s,material}))});
+      app.setState(d);
+    },{parts:data.parts.filter(p=>p.material===key),stocks:data.stocks.filter(s=>s.material===key),
+      trim:data.trim,kerf:data.kerf});
+    await page.locator('#mobileRunBtn').click();
+    await page.waitForFunction(()=>{
+      const p=window._shapeCountProof;
+      return p?.method==='single-board-guillotine-shape'&&p.proven&&p.lowerBound===2&&
+        document.querySelector('#selectedGoalProof').textContent==='Levha sayısı: Kanıtlı optimum'&&
+        document.querySelector('#optimalityRow').textContent==='Minimum levha sayısı kanıtlandı: 2.';
+    },null,{timeout});
+    assert.deepEqual(await page.evaluate(()=>{
+      window._restoreShapeProofWorker();
+      return window.BeythausCut.getState().stocks.map(s=>s.qty);
+    }),[1,3]);
+    console.log('PASS: two-sheet geometric minimum verified in mobile WebKit UI without stock changes');
+  }
+
   assert.deepEqual(uncaught,[]);
   console.log('PASS: mixed repeated board, two directed labels and physical quantities preserved in PDF');
 

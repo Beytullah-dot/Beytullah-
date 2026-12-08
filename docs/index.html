@@ -1352,6 +1352,10 @@ function certifyLargePlan(data,plan){
    byId('optimalityRow').textContent='Karma otomatikte minimum stok sayısı kanıtlanmadı: '+
     plan.bins.length+' kullanılan, tüm uygun stokları kapsayan alt sınır '+
     response.count.lowerBound+'.';
+  }else if(response.count?.proven&&response.count.method==='single-board-guillotine-shape'){
+   const countLine=byId('optimalityRow');
+   countLine.textContent='Minimum levha sayısı kanıtlandı: '+response.count.lowerBound+'.';
+   countLine.classList.add('is-proven');
   }
   const area=response.area,cost=response.cost;
   if(area?.proven){
