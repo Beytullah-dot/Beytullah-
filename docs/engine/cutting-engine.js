@@ -194,6 +194,19 @@ function repackFixedBoards(items,boards,cfg,trial){
   partArea:used.reduce((n,b)=>n+b.placed.reduce((a,p)=>a+p.w*p.h,0),0)};
 }
 
+// Try complete alternative trees on a caller-authorized fixed stock set.
+function searchFixedBoards(input,boards,{deadline,maxTrials=128}={}){
+ if(state.mode!=='guillotine'||!Number.isFinite(deadline)||boards.length!==3||
+    input.parts.length>32||!Number.isSafeInteger(maxTrials)||maxTrials<1)return null;
+ const cfg={kerf:input.kerf,trim:input.trim,m3:input.m3,mode:state.mode,priceMode:state.priceMode,
+  allowNarrowScrapCuts:input.allowNarrowScrapCuts===true};
+ for(let i=0;i<Math.min(maxTrials,128)&&Date.now()<deadline;i++){
+  const plan=repackFixedBoards(input.parts,boards,cfg,i);
+  if(plan&&auditCutPlan(plan,input).ok)return plan;
+ }
+ return null;
+}
+
 // Try a bounded neighborhood of real stock multisets around an audited
 // complete group plan. The caller independently validates every improvement.
 function improveStockMix(plan,data,objective,{deadline=Date.now()+250,maxTrials=84}={}){
@@ -1048,7 +1061,7 @@ function stockProofDescription(proof){
   ', matematiksel alt sınır '+proof.lowerBound+' stok. Daha iyi bir planın varlığı da kanıtlanmış değil.';
 }
 
- return Object.freeze({binCost,mkBin,collectOffcuts,offcutOptimizationDescription,optimize,grossWasteProofDescription,certifyStockCount,stockProofDescription,validateLayout,auditCutPlan,auditGuillotineCuts,minStockCountLowerBound,refineUsableOffcuts,offcutMetrics,betterOffcuts,improveStockMix,searchPortfolioGroup,enumerateBoardMultisets,exactGrossAreaRefine,exactUniformFeasibility,exactVariableFeasibility,exactRefinePlan});
+ return Object.freeze({binCost,mkBin,collectOffcuts,offcutOptimizationDescription,optimize,grossWasteProofDescription,certifyStockCount,stockProofDescription,validateLayout,auditCutPlan,auditGuillotineCuts,minStockCountLowerBound,refineUsableOffcuts,offcutMetrics,betterOffcuts,improveStockMix,searchFixedBoards,searchPortfolioGroup,enumerateBoardMultisets,exactGrossAreaRefine,exactUniformFeasibility,exactVariableFeasibility,exactRefinePlan});
 }
 root.BeythausCutEngine=Object.freeze({contractVersion:CONTRACT_VERSION,createEngine});
 })(typeof window!=='undefined'?window:globalThis);
