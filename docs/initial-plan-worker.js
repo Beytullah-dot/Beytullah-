@@ -3,7 +3,7 @@
 importScripts('./engine/material-policy.js','./engine/optimality-certificate.js',
  './engine/physical-verifier.js','./engine/production-audit.js','./engine/mixed-strip-patterns.js',
  './engine/guillotine-block-repair.js','./engine/cutting-engine.js','./engine/material-allocator.js',
- './engine/candidate-pool.js','./engine/multiplicity-search.js','./engine/anchored-stock-exchange.js');
+ './engine/candidate-pool.js','./engine/multiplicity-search.js','./engine/anchored-stock-exchange.js','./engine/stock-quota-repack.js');
 self.onmessage=event=>{
  const job=event.data||{},data=job.data;
  if(job.type!=='first-plan')return;
@@ -97,8 +97,33 @@ self.onmessage=event=>{
     if(bestGroups.every(x=>x?.complete))
      offer(aggregate(bestGroups.flatMap(x=>x.plan.bins)),'group-portfolio');
    }
-   // Preserve the previous search and its full budget. The extra area-first
-   // start can only enter the audited pool after the previous incumbent.
+   if(selected==='cost'&&Number.isFinite(pool.get(selected)?.plan.cost)){
+    let improved=false;
+    const end=Math.min(started+2300,Date.now()+200);
+    for(const [key,input] of groups){
+     if(Date.now()+15>=end)break;
+     const groupPool=perGroup.get(key),prior=groupPool.get(selected);
+     if(!prior?.complete)continue;
+     let options;
+     try{options=self.BeythausStockQuotaRepack.search(input,prior.plan,
+      {deadline:end,optimize:engine.optimize,
+       price:s=>engine.binCost(s,{priceMode:cfg.priceMode,m3:data.m3})})}
+     catch(_){continue}
+     for(const bins of options){
+      if(Date.now()>=started+2550)break;
+      const plan=aggregate(bins);
+      if(groupPool.offer(plan,input,'stock-quota-repack')&&groupPool.get(selected)?.plan===plan)
+       improved=true;
+     }
+    }
+    if(improved){
+     const winners=[...perGroup.values()].map(p=>p.get(selected));
+     if(winners.every(x=>x?.complete))
+      offer(aggregate(winners.flatMap(x=>x.plan.bins)),'stock-quota-repack');
+    }
+   }
+   // All candidate paths share the existing final deadline. The extra
+   // area-first start can only enter the audited pool after the incumbent.
    if(selected!=='area'&&data.parts.length<=250&&data.stocks.length<=32&&Date.now()<started+2370){
     const areaStart=engine.optimize(data,false,false,'area',{deadline:started+2550});
     if(areaStart)offer(areaStart,'alternate-stock-order');
