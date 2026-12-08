@@ -51,6 +51,9 @@ jobs:
           node tests/stage2/local-production-browser.cjs
           node tests/stage2/shared-cloud-browser.cjs
           BEY_CLOUD_REFRESH_FAILURE=1 node tests/stage2/shared-cloud-browser.cjs
+          for scenario in snapshot replay not-committed ack; do
+            BEY_CLOUD_RECOVERY="$scenario" node tests/stage2/shared-cloud-browser.cjs
+          done
 
       - name: Stage 1 screen and production PDF evidence
         if: always()
