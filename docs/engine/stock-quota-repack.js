@@ -57,7 +57,7 @@ function search(input,incumbent,{optimize,price,deadline}){
  const originals=new Map(input.stocks.map(s=>[s.id,s])),out=[];
  for(const {limited} of proposals){
   if(Date.now()+12>=deadline)break;
-  const p=optimize({...input,stocks:limited},false,false,'economic',{deadline,maxTrials:24});
+  const p=optimize({...input,stocks:limited},false,false,'economic',{deadline,maxTrials:24,keepComplete:true});
   if(!p||p.unplaced?.length||p.placedCount!==input.parts.length||
      p.bins.length!==incumbent.bins.length||!Number.isFinite(p.cost)||
      p.cost>=incumbent.cost-EPS)continue;
